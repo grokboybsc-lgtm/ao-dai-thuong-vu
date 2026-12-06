@@ -79,6 +79,8 @@
         <button type="button" class="tab-btn active" data-filter="all">Tất cả</button>
         <button type="button" class="tab-btn" data-filter="reserved">Đặt trước</button>
         <button type="button" class="tab-btn" data-filter="picked_up">Đã lấy</button>
+        <button type="button" class="tab-btn" data-filter="unreturned">Chưa trả</button>
+        <button type="button" class="tab-btn" data-filter="returned">Đã trả</button>
         <button type="button" class="tab-btn" data-filter="rent">Cho thuê</button>
         <button type="button" class="tab-btn" data-filter="sale">Bán</button>
       </div>
@@ -193,6 +195,10 @@
           <div class="form-group" id="returnDateGroup">
             <label for="returnDate">Ngày trả dự kiến (nếu thuê)</label>
             <input type="date" id="returnDate" />
+            <label class="returned-check-box">
+              <input type="checkbox" id="returnedCheckbox" />
+              <span id="returnedCheckboxText">Chưa trả</span>
+            </label>
           </div>
           <div class="form-group">
             <label>Xem trước cảnh báo</label>

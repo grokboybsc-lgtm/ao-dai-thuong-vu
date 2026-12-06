@@ -743,6 +743,71 @@ textarea:focus {
   color: var(--ink-muted);
 }
 
+.badge-returned {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+.badge-unreturned {
+  background: #fff7ed;
+  color: #c2410c;
+  border: 1px solid #fed7aa;
+}
+
+.return-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border-soft);
+  user-select: none;
+  transition: all 0.14s ease;
+}
+
+.return-toggle-label input {
+  width: 15px;
+  height: 15px;
+  accent-color: #0284c7;
+  cursor: pointer;
+}
+
+.return-toggle-label.is-unreturned {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #c2410c;
+}
+
+.return-toggle-label.is-returned {
+  background: #e0f2fe;
+  border-color: #7dd3fc;
+  color: #0369a1;
+}
+
+.returned-check-box {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-soft);
+  background: #fff;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.returned-check-box input {
+  width: 16px;
+  height: 16px;
+  accent-color: #0284c7;
+}
+
 @keyframes pulseBadge {
   0%, 100% {
     box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);

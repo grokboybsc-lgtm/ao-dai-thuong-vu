@@ -49,6 +49,8 @@
     pickupDate: document.getElementById('pickupDate'),
     returnDate: document.getElementById('returnDate'),
     returnDateGroup: document.getElementById('returnDateGroup'),
+    returnedCheckbox: document.getElementById('returnedCheckbox'),
+    returnedCheckboxText: document.getElementById('returnedCheckboxText'),
     pickupAlertPreview: document.getElementById('pickupAlertPreview'),
     itemsContainer: document.getElementById('itemsContainer'),
     paidAmount: document.getElementById('paidAmount'),
@@ -373,6 +375,11 @@
     const updated = {
       ...merged,
       ...totals,
+      returned: merged.orderType === 'rent' ? Boolean(merged.returned) : false,
+      status:
+        merged.orderType === 'rent' && merged.returned
+          ? 'picked_up'
+          : merged.status,
       updatedAt: new Date().toISOString(),
     };
     state.invoices[idx] = updated;
@@ -460,6 +467,10 @@
         if (invoice.status !== 'reserved') return false;
       } else if (state.filter === 'picked_up') {
         if (invoice.status !== 'picked_up') return false;
+      } else if (state.filter === 'unreturned') {
+        if (invoice.orderType !== 'rent' || invoice.returned) return false;
+      } else if (state.filter === 'returned') {
+        if (invoice.orderType !== 'rent' || !invoice.returned) return false;
       } else if (state.filter === 'rent') {
         if (invoice.orderType !== 'rent') return false;
       } else if (state.filter === 'sale') {
@@ -561,6 +572,13 @@
       ? '<span class="badge badge-picked">✓ Đã lấy</span>'
       : '<span class="badge badge-reserved">Đặt trước</span>';
 
+    const returnBadge =
+      inv.orderType === 'rent'
+        ? inv.returned
+          ? '<span class="badge badge-returned">✓ Đã trả áo</span>'
+          : '<span class="badge badge-unreturned">Chưa trả</span>'
+        : '';
+
     let alertBadge = '';
     if (!isPickedUp) {
       if (alert.level === 'red') {
@@ -598,6 +616,14 @@
         ? `<div class="return-date-text">Ngày trả dự kiến: ${logic.formatDateVN(inv.returnDate)}</div>`
         : '';
 
+    const returnToggleHtml =
+      inv.orderType === 'rent'
+        ? `<label class="return-toggle-label ${inv.returned ? 'is-returned' : 'is-unreturned'}">
+             <input type="checkbox" data-action="toggle-returned" data-id="${escapeHtml(inv.id)}" ${inv.returned ? 'checked' : ''} />
+             <span>${inv.returned ? 'Đã trả áo' : 'Chưa trả'}</span>
+           </label>`
+        : '';
+
     return `
       <article class="${cardClass}">
         <div>
@@ -605,6 +631,7 @@
             <span class="inv-code">${escapeHtml(inv.code)}</span>
             ${typeBadge}
             ${statusBadge}
+            ${returnBadge}
           </div>
           <div class="customer-name">${escapeHtml(inv.customerName)}</div>
           <div class="customer-meta">SĐT: ${escapeHtml(inv.customerPhone || 'Chưa có')} • ${escapeHtml(inv.paymentMethod || 'Tiền mặt')}</div>
@@ -625,6 +652,7 @@
           <div class="pickup-date-text">Ngày lấy: ${logic.formatDateVN(inv.pickupDate)}</div>
           ${alertBadge}
           ${returnInfo}
+          ${returnToggleHtml}
         </div>
 
         <div class="inv-actions">
@@ -696,6 +724,13 @@
   function updateReturnDateVisibility() {
     const orderType = getSelectedRadio('orderType');
     el.returnDateGroup.classList.toggle('hidden', orderType === 'sale');
+    updateReturnedCheckboxText();
+  }
+
+  function updateReturnedCheckboxText() {
+    el.returnedCheckboxText.textContent = el.returnedCheckbox.checked
+      ? 'Đã trả áo'
+      : 'Chưa trả';
   }
 
   function updatePickupAlertPreview() {
@@ -750,6 +785,7 @@
     tomorrow.setDate(tomorrow.getDate() + 2);
     el.pickupDate.value = logic.toLocalDateString(tomorrow);
     el.returnDate.value = '';
+    el.returnedCheckbox.checked = false;
     el.paidAmount.value = '0';
     el.paymentMethod.value = 'Tiền mặt';
 
@@ -776,6 +812,7 @@
     el.customerPhone.value = invoice.customerPhone || '';
     el.pickupDate.value = invoice.pickupDate || state.today;
     el.returnDate.value = invoice.returnDate || '';
+    el.returnedCheckbox.checked = Boolean(invoice.returned);
     el.paidAmount.value = Number(invoice.paidAmount) || 0;
     el.paymentMethod.value = invoice.paymentMethod || 'Tiền mặt';
     el.invoiceNote.value = invoice.note || '';
@@ -825,6 +862,7 @@
         <div><strong>Ngày lấy:</strong> ${logic.formatDateVN(inv.pickupDate)}</div>
         <div><strong>Trạng thái:</strong> ${statusLabel}</div>
         ${inv.orderType === 'rent' && inv.returnDate ? `<div><strong>Ngày trả dự kiến:</strong> ${logic.formatDateVN(inv.returnDate)}</div>` : ''}
+        ${inv.orderType === 'rent' ? `<div><strong>Tình trạng trả áo:</strong> ${inv.returned ? 'Đã trả áo' : 'Chưa trả'}</div>` : ''}
         <div><strong>Thanh toán:</strong> ${escapeHtml(inv.paymentMethod || 'Tiền mặt')}</div>
       </div>
 
@@ -889,6 +927,14 @@
     radio.addEventListener('change', updateReturnDateVisibility);
   });
 
+  el.returnedCheckbox.addEventListener('change', () => {
+    updateReturnedCheckboxText();
+    if (el.returnedCheckbox.checked) {
+      setSelectedRadio('status', 'picked_up');
+      updatePickupAlertPreview();
+    }
+  });
+
   el.invoiceForm.querySelectorAll('input[name="status"]').forEach((radio) => {
     radio.addEventListener('change', updatePickupAlertPreview);
   });
@@ -931,13 +977,16 @@
     e.preventDefault();
     el.formErrorBox.classList.add('hidden');
 
+    const orderType = getSelectedRadio('orderType');
+    const returned = orderType === 'rent' && el.returnedCheckbox.checked;
     const payload = {
-      orderType: getSelectedRadio('orderType'),
-      status: getSelectedRadio('status'),
+      orderType,
+      status: returned ? 'picked_up' : getSelectedRadio('status'),
       customerName: el.customerName.value.trim(),
       customerPhone: el.customerPhone.value.trim(),
       pickupDate: el.pickupDate.value,
       returnDate: el.returnDate.value,
+      returned,
       items: collectFormItems(),
       paymentMode: getSelectedRadio('paymentMode'),
       paidAmount: Number(el.paidAmount.value) || 0,
@@ -1003,7 +1052,7 @@
 
     if (action === 'revert-reserved') {
       try {
-        await updateInvoice(id, { status: 'reserved' });
+        await updateInvoice(id, { status: 'reserved', returned: false });
         render();
         showToast(`Đã chuyển ${inv.code} về trạng thái Đặt trước.`);
       } catch (err) {
@@ -1030,6 +1079,31 @@
           showToast(err.message);
         }
       }
+    }
+  });
+
+  el.invoiceContainer.addEventListener('change', async (e) => {
+    const chk = e.target.closest('input[data-action="toggle-returned"]');
+    if (!chk) return;
+    const id = chk.dataset.id;
+    const inv = state.invoices.find((i) => i.id === id);
+    if (!inv) return;
+
+    const returned = chk.checked;
+    try {
+      await updateInvoice(id, {
+        returned,
+        status: returned ? 'picked_up' : inv.status,
+      });
+      render();
+      showToast(
+        returned
+          ? `Đơn ${inv.code}: Đã đánh dấu Đã trả áo.`
+          : `Đơn ${inv.code}: Đã chuyển về Chưa trả.`
+      );
+    } catch (err) {
+      chk.checked = !returned;
+      showToast(err.message);
     }
   });
 

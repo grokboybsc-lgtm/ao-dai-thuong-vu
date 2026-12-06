@@ -151,17 +151,20 @@ test('HTTP API supports create, list, update status to picked_up, and delete', a
     assert.equal(created.totalAmount, 1500000);
     assert.equal(created.remainingAmount, 1000000);
     assert.equal(created.status, 'reserved');
+    assert.equal(created.returned, false);
 
-    // 3. Update status to picked_up and full payment
+    // 3. Update status to picked_up, full payment, and mark returned
     const putRes = await invokeHandler(handler, 'PUT', `/api/invoices/${created.id}`, {
       status: 'picked_up',
       paymentMode: 'full',
       paidAmount: 1500000,
+      returned: true,
     });
     assert.equal(putRes.status, 200);
     const { invoice: updated } = putRes.data;
     assert.equal(updated.status, 'picked_up');
     assert.equal(updated.remainingAmount, 0);
+    assert.equal(updated.returned, true);
 
     // 4. Static index.html serves cleanly
     const indexRes = await invokeHandler(handler, 'GET', '/');
