@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261206-4" />
+  <link rel="stylesheet" href="styles.css?v=20261206-5" />
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +24,28 @@
       </div>
       <div class="topbar-actions">
         <span id="todayPill" class="today-pill" title="Ngày hệ thống hiện tại">Hôm nay: —</span>
+
+        <div class="legend-wrapper">
+          <button
+            type="button"
+            id="btnLegendInfo"
+            class="bell-btn info-icon-btn"
+            aria-label="Xem quy tắc cảnh báo"
+            aria-expanded="false"
+            title="Quy tắc cảnh báo"
+          >!</button>
+
+          <div id="legendPanel" class="legend-panel hidden" role="region" aria-label="Quy tắc cảnh báo">
+            <div class="notif-header">
+              <strong>Quy tắc cảnh báo (đơn Đặt trước)</strong>
+            </div>
+            <div class="legend-panel-body">
+              <div class="legend-item"><span class="dot dot-yellow"></span> <span>Màu vàng: Trước ngày lấy <strong>2 ngày</strong></span></div>
+              <div class="legend-item"><span class="dot dot-red"></span> <span>Màu đỏ: Trước ngày lấy <strong>1 ngày</strong>, hôm nay hoặc quá hạn</span></div>
+              <div class="legend-item"><span class="dot dot-green"></span> <span>Xanh: <strong>Đã lấy</strong> (hết cảnh báo)</span></div>
+            </div>
+          </div>
+        </div>
 
         <div class="notification-wrapper">
           <button
@@ -102,14 +124,6 @@
         </select>
       </div>
     </section>
-
-    <!-- Legend -->
-    <div class="legend-bar no-print">
-      <span><strong>Quy tắc cảnh báo (cho đơn Đặt trước):</strong></span>
-      <span class="legend-item"><span class="dot dot-yellow"></span> Màu vàng: Trước ngày lấy <strong>2 ngày</strong></span>
-      <span class="legend-item"><span class="dot dot-red"></span> Màu đỏ: Trước ngày lấy <strong>1 ngày</strong>, hôm nay hoặc quá hạn</span>
-      <span class="legend-item"><span class="dot dot-green"></span> Xanh: <strong>Đã lấy</strong> (hết cảnh báo)</span>
-    </div>
 
     <!-- Invoice List -->
     <main class="invoice-section no-print">
@@ -337,9 +351,9 @@
 
   <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 
-  <script src="config.js?v=20261206-4"></script>
-  <script src="shared/invoiceLogic.js?v=20261206-4"></script>
-  <script src="supabaseStore.js?v=20261206-4"></script>
-  <script src="app.js?v=20261206-4"></script>
+  <script src="config.js?v=20261206-5"></script>
+  <script src="shared/invoiceLogic.js?v=20261206-5"></script>
+  <script src="supabaseStore.js?v=20261206-5"></script>
+  <script src="app.js?v=20261206-5"></script>
 </body>
 </html>

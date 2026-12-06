@@ -45,7 +45,9 @@
     authPassword: document.getElementById('authPassword'),
     btnAuthSubmit: document.getElementById('btnAuthSubmit'),
 
-    // Notification Bell
+    // Notification Bell & Legend Info
+    btnLegendInfo: document.getElementById('btnLegendInfo'),
+    legendPanel: document.getElementById('legendPanel'),
     btnBell: document.getElementById('btnBell'),
     bellBadge: document.getElementById('bellBadge'),
     notifPanel: document.getElementById('notifPanel'),
@@ -1387,12 +1389,27 @@
     }
   });
 
-  // Bell & Notification events
+  // Legend Info & Bell Notification events
+  el.btnLegendInfo.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isHidden = el.legendPanel.classList.contains('hidden');
+    el.legendPanel.classList.toggle('hidden', !isHidden);
+    el.btnLegendInfo.setAttribute('aria-expanded', String(isHidden));
+    if (isHidden) {
+      el.notifPanel.classList.add('hidden');
+      el.btnBell.setAttribute('aria-expanded', 'false');
+    }
+  });
+
   el.btnBell.addEventListener('click', (e) => {
     e.stopPropagation();
     const isHidden = el.notifPanel.classList.contains('hidden');
     el.notifPanel.classList.toggle('hidden', !isHidden);
     el.btnBell.setAttribute('aria-expanded', String(isHidden));
+    if (isHidden) {
+      el.legendPanel.classList.add('hidden');
+      el.btnLegendInfo.setAttribute('aria-expanded', 'false');
+    }
     if (isHidden && state.soundEnabled && getUrgentAlertItems().length > 0 && !state.hasRungForSession) {
       const hasRed = getUrgentAlertItems().some((x) => x.alert.level === 'red');
       playNotificationBell(hasRed ? 'red' : 'yellow');
@@ -1404,6 +1421,10 @@
     if (!el.notifPanel.classList.contains('hidden') && !e.target.closest('.notification-wrapper')) {
       el.notifPanel.classList.add('hidden');
       el.btnBell.setAttribute('aria-expanded', 'false');
+    }
+    if (!el.legendPanel.classList.contains('hidden') && !e.target.closest('.legend-wrapper')) {
+      el.legendPanel.classList.add('hidden');
+      el.btnLegendInfo.setAttribute('aria-expanded', 'false');
     }
   });
 
