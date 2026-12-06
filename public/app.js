@@ -665,7 +665,7 @@
       inv.orderType === 'rent' && isPickedUp
         ? `<label class="return-toggle-label ${inv.returned ? 'is-returned' : 'is-unreturned'}">
              <input type="checkbox" data-action="toggle-returned" data-id="${escapeHtml(inv.id)}" ${inv.returned ? 'checked' : ''} />
-             <span>${inv.returned ? 'Đã trả áo (Hoàn tất)' : 'Chưa trả'}</span>
+             <span>Đã trả</span>
            </label>`
         : '';
 
