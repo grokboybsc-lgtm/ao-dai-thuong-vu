@@ -22,12 +22,6 @@
   const el = {
     todayPill: document.getElementById('todayPill'),
     urgentBanner: document.getElementById('urgentBanner'),
-    statRedCount: document.getElementById('statRedCount'),
-    statYellowCount: document.getElementById('statYellowCount'),
-    statReservedCount: document.getElementById('statReservedCount'),
-    statRemainingMoney: document.getElementById('statRemainingMoney'),
-    statPickedUpCount: document.getElementById('statPickedUpCount'),
-    statCollectedMoney: document.getElementById('statCollectedMoney'),
     invoiceContainer: document.getElementById('invoiceContainer'),
     emptyState: document.getElementById('emptyState'),
     searchInput: document.getElementById('searchInput'),
@@ -505,12 +499,6 @@
     el.todayPill.textContent = `Hôm nay: ${logic.formatDateVN(state.today)}`;
 
     const summary = logic.summarizeInvoices(state.invoices, state.today);
-    el.statRedCount.textContent = summary.redAlertCount;
-    el.statYellowCount.textContent = summary.yellowAlertCount;
-    el.statReservedCount.textContent = summary.reservedCount;
-    el.statRemainingMoney.textContent = `Còn phải thu: ${logic.formatVND(summary.totalRemaining)}`;
-    el.statPickedUpCount.textContent = summary.pickedUpCount;
-    el.statCollectedMoney.textContent = `Đã thu: ${logic.formatVND(summary.totalCollected)}`;
 
     // Urgent Banner
     if (summary.redAlertCount > 0 || summary.yellowAlertCount > 0) {
@@ -885,10 +873,6 @@
 
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => setFilter(btn.dataset.filter));
-  });
-
-  document.querySelectorAll('[data-filter-click]').forEach((card) => {
-    card.addEventListener('click', () => setFilter(card.dataset.filterClick));
   });
 
   el.searchInput.addEventListener('input', (e) => {
