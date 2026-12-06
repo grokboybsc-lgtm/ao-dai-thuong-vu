@@ -878,20 +878,20 @@
 
   // --- Form Modal Logic ---
 
-  function createItemRow(item = {}) {
+  function createItemRow(item = {}, { autoFocus = false } = {}) {
     const row = document.createElement('div');
     row.className = 'item-row';
     const displayPrice =
       item.quantity > 1 && item.lineTotal !== undefined
         ? Number(item.lineTotal)
-        : item.unitPrice !== undefined
+        : item.unitPrice !== undefined && item.unitPrice !== ''
           ? Number(item.unitPrice)
           : '';
     row.innerHTML = `
-      <input type="text" class="item-name" placeholder="Tên mẫu áo (VD: Áo dài gấm đỏ)" value="${escapeHtml(item.name || '')}" required />
-      <input type="text" class="item-variant" placeholder="Size / Màu sắc" value="${escapeHtml(item.variant || '')}" />
-      <input type="text" class="item-note" placeholder="Ghi chú áo (bóp eo, phụ kiện...)" value="${escapeHtml(item.note || '')}" />
-      <input type="number" class="item-price" min="0" step="1000" placeholder="Đơn giá (VNĐ)" value="${displayPrice}" />
+      <input type="text" class="item-name" autocomplete="off" placeholder="Tên mẫu áo" value="${escapeHtml(item.name || '')}" required />
+      <input type="text" class="item-variant" autocomplete="off" placeholder="Size / Màu" value="${escapeHtml(item.variant || '')}" />
+      <input type="text" class="item-note" autocomplete="off" placeholder="Ghi chú" value="${escapeHtml(item.note || '')}" />
+      <input type="number" class="item-price" autocomplete="off" min="0" step="1000" placeholder="Đơn giá" value="${displayPrice}" />
       <button type="button" class="btn btn-xs btn-danger-outline btn-remove-item" title="Xóa dòng">&times;</button>
     `;
 
@@ -909,6 +909,10 @@
     });
 
     el.itemsContainer.appendChild(row);
+    if (autoFocus) {
+      const nameInput = row.querySelector('.item-name');
+      if (nameInput) nameInput.focus();
+    }
   }
 
   function collectFormItems() {
@@ -1093,7 +1097,7 @@
   // --- Event Wiring ---
 
   document.getElementById('btnNewInvoice').addEventListener('click', openCreateModal);
-  document.getElementById('btnAddItem').addEventListener('click', () => createItemRow({ quantity: 1 }));
+  document.getElementById('btnAddItem').addEventListener('click', () => createItemRow({}, { autoFocus: true }));
   document.getElementById('btnDoPrint').addEventListener('click', () => window.print());
 
   document.getElementById('btnResetFilter').addEventListener('click', () => {
