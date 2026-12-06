@@ -9,6 +9,23 @@
 
   const SESSION_KEY = 'ao_dai_supabase_session_v1';
 
+  function extractEmailFromJwt(token) {
+    try {
+      const parts = String(token || '').split('.');
+      if (parts.length < 2) return '';
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+      const json =
+        typeof Buffer !== 'undefined'
+          ? Buffer.from(padded, 'base64').toString('utf8')
+          : atob(padded);
+      const payload = JSON.parse(json);
+      return String(payload && payload.email ? payload.email : '').trim();
+    } catch {
+      return '';
+    }
+  }
+
   function normalizeLoginEmail(usernameOrEmail, defaultDomain) {
     const raw = String(usernameOrEmail || '').trim();
     if (!raw) return '';
@@ -62,23 +79,33 @@
         if (!raw) return null;
         const parsed = JSON.parse(raw);
         if (!parsed || !parsed.access_token) return null;
+        if (!parsed.user || !parsed.user.email) {
+          const jwtEmail = extractEmailFromJwt(parsed.access_token);
+          if (jwtEmail) {
+            parsed.user = { email: jwtEmail };
+          }
+        }
         return parsed;
       } catch {
         return null;
       }
     }
 
-    function saveSession(session) {
+    function saveSession(session, fallbackEmail) {
       if (!session || !session.access_token) {
         storage.removeItem(SESSION_KEY);
         return;
       }
+      const resolvedEmail =
+        (session.user && session.user.email) ||
+        fallbackEmail ||
+        extractEmailFromJwt(session.access_token);
       storage.setItem(
         SESSION_KEY,
         JSON.stringify({
           access_token: session.access_token,
           refresh_token: session.refresh_token || '',
-          user: session.user ? { email: session.user.email } : null,
+          user: resolvedEmail ? { email: resolvedEmail } : null,
         })
       );
     }
@@ -111,7 +138,7 @@
         throw new Error(rawMsg || 'Không thể đăng nhập Supabase.');
       }
 
-      saveSession(data);
+      saveSession(data, email);
       return getSession();
     }
 
@@ -137,7 +164,7 @@
         return null;
       }
 
-      saveSession(data);
+      saveSession(data, session.user && session.user.email);
       return getSession();
     }
 

@@ -324,4 +324,25 @@ test('Supabase store normalizes username, signs in, refreshes expired token, and
   assert.equal(list.length, 1);
   assert.equal(list[0].customerName, 'Lan');
   assert.equal(tokenVersion, 2);
+
+  // Verify email is preserved from JWT / session even if refresh response omits user object
+  const jwtPayload = Buffer.from(JSON.stringify({ email: 'aodaithuongvu@gmail.com' })).toString('base64url');
+  const store2 = createSupabaseStore({
+    supabaseUrl: 'https://example.supabase.co',
+    supabaseKey: 'sb_publishable_test',
+    defaultEmailDomain: 'gmail.com',
+    allowedHistoryEmails: ['aodaithuongvu@gmail.com'],
+    restrictedHistoryEmails: ['nhanvien@gmail.com', 'quanly@gmail.com'],
+    fetchFn: async (url) => {
+      if (url.includes('/auth/v1/token?grant_type=password')) {
+        return new Response(
+          JSON.stringify({ access_token: `hdr.${jwtPayload}.sig`, refresh_token: 'r1' }),
+          { status: 200 }
+        );
+      }
+      return new Response('[]', { status: 200 });
+    },
+  });
+  await store2.signIn('aodaithuongvu@gmail.com', '123456');
+  assert.equal(store2.canCurrentUserViewHistory(), true);
 });
