@@ -476,7 +476,7 @@
         } else if (state.filter === 'picked_up') {
           if (invoice.status !== 'picked_up') return false;
         } else if (state.filter === 'unreturned') {
-          if (invoice.orderType !== 'rent' || invoice.returned) return false;
+          if (invoice.orderType !== 'rent' || invoice.status !== 'picked_up' || invoice.returned) return false;
         } else if (state.filter === 'rent') {
           if (invoice.orderType !== 'rent') return false;
         } else if (state.filter === 'sale') {
@@ -612,13 +612,17 @@
         : '<span class="badge badge-rent">Cho thuê</span>';
 
     const statusBadge = isPickedUp
-      ? '<span class="badge badge-picked">✓ Đã lấy</span>'
+      ? inv.orderType === 'rent' && !inv.returned
+        ? '<span class="badge badge-picked">✓ Đã lấy (Đang thuê)</span>'
+        : inv.orderType === 'rent' && inv.returned
+          ? ''
+          : '<span class="badge badge-picked">✓ Đã lấy</span>'
       : '<span class="badge badge-reserved">Đặt trước</span>';
 
     const returnBadge =
-      inv.orderType === 'rent'
+      inv.orderType === 'rent' && isPickedUp
         ? inv.returned
-          ? '<span class="badge badge-returned">✓ Đã trả áo</span>'
+          ? '<span class="badge badge-returned">✓ Đã trả áo (Hoàn tất)</span>'
           : '<span class="badge badge-unreturned">Chưa trả</span>'
         : '';
 
@@ -660,10 +664,10 @@
         : '';
 
     const returnToggleHtml =
-      inv.orderType === 'rent'
+      inv.orderType === 'rent' && isPickedUp
         ? `<label class="return-toggle-label ${inv.returned ? 'is-returned' : 'is-unreturned'}">
              <input type="checkbox" data-action="toggle-returned" data-id="${escapeHtml(inv.id)}" ${inv.returned ? 'checked' : ''} />
-             <span>${inv.returned ? 'Đã trả áo' : 'Chưa trả'}</span>
+             <span>${inv.returned ? 'Đã trả áo (Hoàn tất)' : 'Chưa trả'}</span>
            </label>`
         : '';
 
@@ -766,13 +770,23 @@
 
   function updateReturnDateVisibility() {
     const orderType = getSelectedRadio('orderType');
+    const status = getSelectedRadio('status');
     el.returnDateGroup.classList.toggle('hidden', orderType === 'sale');
+
+    const returnedBox = el.returnedCheckbox.closest('.returned-check-box');
+    const canMarkReturned = orderType === 'rent' && status === 'picked_up';
+    if (!canMarkReturned) {
+      el.returnedCheckbox.checked = false;
+    }
+    if (returnedBox) {
+      returnedBox.classList.toggle('hidden', !canMarkReturned);
+    }
     updateReturnedCheckboxText();
   }
 
   function updateReturnedCheckboxText() {
     el.returnedCheckboxText.textContent = el.returnedCheckbox.checked
-      ? 'Đã trả áo'
+      ? 'Đã trả áo (Hoàn tất — vào Lịch sử)'
       : 'Chưa trả';
   }
 
@@ -979,7 +993,10 @@
   });
 
   el.invoiceForm.querySelectorAll('input[name="status"]').forEach((radio) => {
-    radio.addEventListener('change', updatePickupAlertPreview);
+    radio.addEventListener('change', () => {
+      updateReturnDateVisibility();
+      updatePickupAlertPreview();
+    });
   });
 
   el.pickupDate.addEventListener('change', updatePickupAlertPreview);
