@@ -79,6 +79,20 @@ test('getPickupAlert triggers yellow 2 days before and red 1 day before (or due/
   );
 });
 
+test('summarizeRentalHistory calculates count and total rental amount for returned rentals only', () => {
+  const result = logic.summarizeRentalHistory([
+    { orderType: 'rent', returned: true, totalAmount: 650000, paidAmount: 650000, remainingAmount: 0 },
+    { orderType: 'rent', returned: true, totalAmount: 500000, paidAmount: 300000, remainingAmount: 200000 },
+    { orderType: 'rent', returned: false, totalAmount: 900000, paidAmount: 400000, remainingAmount: 500000 },
+    { orderType: 'sale', returned: false, totalAmount: 2200000, paidAmount: 2200000, remainingAmount: 0 },
+  ]);
+
+  assert.equal(result.count, 2);
+  assert.equal(result.totalRentalAmount, 1150000);
+  assert.equal(result.totalPaidAmount, 950000);
+  assert.equal(result.totalRemainingAmount, 200000);
+});
+
 test('computeInvoiceTotals calculates deposit, full payment, and remaining balance accurately', () => {
   const items = [
     { name: 'Áo dài gấm đỏ', variant: 'Size M', quantity: 2, unitPrice: 500000 },

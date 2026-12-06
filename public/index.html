@@ -80,9 +80,9 @@
         <button type="button" class="tab-btn" data-filter="reserved">Đặt trước</button>
         <button type="button" class="tab-btn" data-filter="picked_up">Đã lấy</button>
         <button type="button" class="tab-btn" data-filter="unreturned">Chưa trả</button>
-        <button type="button" class="tab-btn" data-filter="returned">Đã trả</button>
         <button type="button" class="tab-btn" data-filter="rent">Cho thuê</button>
         <button type="button" class="tab-btn" data-filter="sale">Bán</button>
+        <button type="button" class="tab-btn tab-history" data-filter="history">Lịch sử (<span id="historyCountBadge">0</span>)</button>
       </div>
 
       <div class="search-sort-group">
@@ -113,6 +113,7 @@
 
     <!-- Invoice List -->
     <main class="invoice-section no-print">
+      <section id="historySummaryBar" class="history-summary-bar hidden" aria-live="polite"></section>
       <div id="invoiceContainer" class="invoice-list"></div>
       <div id="emptyState" class="empty-state hidden">
         <h3>Chưa có hóa đơn nào phù hợp</h3>

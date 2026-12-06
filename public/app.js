@@ -22,6 +22,8 @@
   const el = {
     todayPill: document.getElementById('todayPill'),
     urgentBanner: document.getElementById('urgentBanner'),
+    historyCountBadge: document.getElementById('historyCountBadge'),
+    historySummaryBar: document.getElementById('historySummaryBar'),
     invoiceContainer: document.getElementById('invoiceContainer'),
     emptyState: document.getElementById('emptyState'),
     searchInput: document.getElementById('searchInput'),
@@ -457,24 +459,29 @@
     }));
 
     const filtered = enriched.filter(({ invoice, alert }) => {
-      if (state.filter === 'alerts') {
-        if (alert.level !== 'red' && alert.level !== 'yellow') return false;
-      } else if (state.filter === 'alert_red') {
-        if (alert.level !== 'red') return false;
-      } else if (state.filter === 'alert_yellow') {
-        if (alert.level !== 'yellow') return false;
-      } else if (state.filter === 'reserved') {
-        if (invoice.status !== 'reserved') return false;
-      } else if (state.filter === 'picked_up') {
-        if (invoice.status !== 'picked_up') return false;
-      } else if (state.filter === 'unreturned') {
-        if (invoice.orderType !== 'rent' || invoice.returned) return false;
-      } else if (state.filter === 'returned') {
-        if (invoice.orderType !== 'rent' || !invoice.returned) return false;
-      } else if (state.filter === 'rent') {
-        if (invoice.orderType !== 'rent') return false;
-      } else if (state.filter === 'sale') {
-        if (invoice.orderType !== 'sale') return false;
+      const isHistoryItem = invoice.orderType === 'rent' && Boolean(invoice.returned);
+
+      if (state.filter === 'history') {
+        if (!isHistoryItem) return false;
+      } else {
+        if (isHistoryItem) return false;
+        if (state.filter === 'alerts') {
+          if (alert.level !== 'red' && alert.level !== 'yellow') return false;
+        } else if (state.filter === 'alert_red') {
+          if (alert.level !== 'red') return false;
+        } else if (state.filter === 'alert_yellow') {
+          if (alert.level !== 'yellow') return false;
+        } else if (state.filter === 'reserved') {
+          if (invoice.status !== 'reserved') return false;
+        } else if (state.filter === 'picked_up') {
+          if (invoice.status !== 'picked_up') return false;
+        } else if (state.filter === 'unreturned') {
+          if (invoice.orderType !== 'rent' || invoice.returned) return false;
+        } else if (state.filter === 'rent') {
+          if (invoice.orderType !== 'rent') return false;
+        } else if (state.filter === 'sale') {
+          if (invoice.orderType !== 'sale') return false;
+        }
       }
 
       if (!q) return true;
@@ -495,6 +502,11 @@
       }
       if (state.sort === 'remaining_desc') {
         return (b.invoice.remainingAmount || 0) - (a.invoice.remainingAmount || 0);
+      }
+      if (state.filter === 'history') {
+        return String(b.invoice.returnedAt || b.invoice.updatedAt).localeCompare(
+          String(a.invoice.returnedAt || a.invoice.updatedAt)
+        );
       }
       // Default 'priority': Red -> Yellow -> Reserved nearest -> Picked up
       if (a.alert.priority !== b.alert.priority) {
@@ -534,10 +546,41 @@
       el.urgentBanner.classList.add('hidden');
     }
 
-    // Active tab highlight
+    // Active tab highlight & history count
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.filter === state.filter);
     });
+
+    const historyStats = logic.summarizeRentalHistory(state.invoices);
+    el.historyCountBadge.textContent = historyStats.count;
+
+    if (state.filter === 'history') {
+      el.historySummaryBar.classList.remove('hidden');
+      const remainingHtml =
+        historyStats.totalRemainingAmount > 0
+          ? `<div class="history-metric-item"><span>Còn thiếu chưa thu</span><strong class="text-crimson">${logic.formatVND(historyStats.totalRemainingAmount)}</strong></div>`
+          : '';
+      el.historySummaryBar.innerHTML = `
+        <div class="history-summary-title">📋 Lịch sử cho thuê (các đơn đã trả áo)</div>
+        <div class="history-summary-metrics">
+          <div class="history-metric-item">
+            <span>Số đơn đã trả</span>
+            <strong>${historyStats.count} đơn</strong>
+          </div>
+          <div class="history-metric-item">
+            <span>Tổng tiền đã cho thuê</span>
+            <strong>${logic.formatVND(historyStats.totalRentalAmount)}</strong>
+          </div>
+          <div class="history-metric-item">
+            <span>Đã thực thu</span>
+            <strong class="text-green">${logic.formatVND(historyStats.totalPaidAmount)}</strong>
+          </div>
+          ${remainingHtml}
+        </div>
+      `;
+    } else {
+      el.historySummaryBar.classList.add('hidden');
+    }
 
     renderNotifications();
 
@@ -1098,8 +1141,8 @@
       render();
       showToast(
         returned
-          ? `Đơn ${inv.code}: Đã đánh dấu Đã trả áo.`
-          : `Đơn ${inv.code}: Đã chuyển về Chưa trả.`
+          ? `Đơn ${inv.code}: Đã trả áo và lưu vào mục Lịch sử.`
+          : `Đơn ${inv.code}: Đã chuyển về danh sách Chưa trả.`
       );
     } catch (err) {
       chk.checked = !returned;

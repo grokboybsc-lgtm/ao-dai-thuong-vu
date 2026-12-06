@@ -308,6 +308,28 @@
     };
   }
 
+  function summarizeRentalHistory(invoices) {
+    const historyList = (Array.isArray(invoices) ? invoices : []).filter(
+      (inv) => inv && inv.orderType === ORDER_TYPES.RENT && Boolean(inv.returned)
+    );
+    let totalRentalAmount = 0;
+    let totalPaidAmount = 0;
+    let totalRemainingAmount = 0;
+
+    for (const inv of historyList) {
+      totalRentalAmount += sanitizeMoney(inv.totalAmount);
+      totalPaidAmount += sanitizeMoney(inv.paidAmount);
+      totalRemainingAmount += sanitizeMoney(inv.remainingAmount);
+    }
+
+    return {
+      count: historyList.length,
+      totalRentalAmount,
+      totalPaidAmount,
+      totalRemainingAmount,
+    };
+  }
+
   return {
     ORDER_TYPES,
     PICKUP_STATUS,
@@ -322,5 +344,6 @@
     formatVND,
     formatDateVN,
     summarizeInvoices,
+    summarizeRentalHistory,
   };
 });
