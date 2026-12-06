@@ -781,8 +781,10 @@
 
     const itemsHtml = (inv.items || [])
       .map((item) => {
+        const qtyPrefix = item.quantity > 1 ? `<strong>${item.quantity}x</strong> ` : '';
         const variant = item.variant ? ` (${escapeHtml(item.variant)})` : '';
-        return `<li><strong>${item.quantity}x</strong> ${escapeHtml(item.name)}${variant} — <span>${logic.formatVND(item.lineTotal)}</span></li>`;
+        const itemNote = item.note ? ` — <em>${escapeHtml(item.note)}</em>` : '';
+        return `<li>${qtyPrefix}${escapeHtml(item.name)}${variant}${itemNote} — <span>${logic.formatVND(item.lineTotal)}</span></li>`;
       })
       .join('');
 
@@ -877,11 +879,17 @@
   function createItemRow(item = {}) {
     const row = document.createElement('div');
     row.className = 'item-row';
+    const displayPrice =
+      item.quantity > 1 && item.lineTotal !== undefined
+        ? Number(item.lineTotal)
+        : item.unitPrice !== undefined
+          ? Number(item.unitPrice)
+          : '';
     row.innerHTML = `
       <input type="text" class="item-name" placeholder="Tên mẫu áo (VD: Áo dài gấm đỏ)" value="${escapeHtml(item.name || '')}" required />
       <input type="text" class="item-variant" placeholder="Size / Màu sắc" value="${escapeHtml(item.variant || '')}" />
-      <input type="number" class="item-qty" min="1" step="1" value="${Number(item.quantity) || 1}" title="Số lượng" />
-      <input type="number" class="item-price" min="0" step="1000" placeholder="Đơn giá (VNĐ)" value="${item.unitPrice !== undefined ? Number(item.unitPrice) : ''}" />
+      <input type="text" class="item-note" placeholder="Ghi chú áo (bóp eo, phụ kiện...)" value="${escapeHtml(item.note || '')}" />
+      <input type="number" class="item-price" min="0" step="1000" placeholder="Đơn giá (VNĐ)" value="${displayPrice}" />
       <button type="button" class="btn btn-xs btn-danger-outline btn-remove-item" title="Xóa dòng">&times;</button>
     `;
 
@@ -906,7 +914,8 @@
     return rows.map((row) => ({
       name: row.querySelector('.item-name').value.trim(),
       variant: row.querySelector('.item-variant').value.trim(),
-      quantity: Number(row.querySelector('.item-qty').value) || 1,
+      note: row.querySelector('.item-note').value.trim(),
+      quantity: 1,
       unitPrice: Number(row.querySelector('.item-price').value) || 0,
     }));
   }
@@ -1033,8 +1042,7 @@
       <tr>
         <td>${idx + 1}</td>
         <td>${escapeHtml(item.name)}${item.variant ? ` <small>(${escapeHtml(item.variant)})</small>` : ''}</td>
-        <td class="num">${item.quantity}</td>
-        <td class="num">${logic.formatVND(item.unitPrice)}</td>
+        <td>${escapeHtml(item.note || '—')}</td>
         <td class="num">${logic.formatVND(item.lineTotal)}</td>
       </tr>
     `
@@ -1062,8 +1070,7 @@
           <tr>
             <th>#</th>
             <th>Mẫu áo dài / Phụ kiện</th>
-            <th class="num">SL</th>
-            <th class="num">Đơn giá</th>
+            <th>Ghi chú</th>
             <th class="num">Thành tiền</th>
           </tr>
         </thead>

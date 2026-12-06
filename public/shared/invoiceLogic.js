@@ -171,6 +171,7 @@
             return {
               name: String(item.name || '').trim(),
               variant: String(item.variant || '').trim(),
+              note: String(item.note || '').trim(),
               quantity,
               unitPrice,
               lineTotal: quantity * unitPrice,

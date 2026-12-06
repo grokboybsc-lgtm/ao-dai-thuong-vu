@@ -96,11 +96,12 @@ test('summarizeRentalHistory calculates count and total rental amount for return
 
 test('computeInvoiceTotals calculates deposit, full payment, and remaining balance accurately', () => {
   const items = [
-    { name: 'Áo dài gấm đỏ', variant: 'Size M', quantity: 2, unitPrice: 500000 },
+    { name: 'Áo dài gấm đỏ', variant: 'Size M', note: 'Bóp eo 2cm', quantity: 2, unitPrice: 500000 },
     { name: 'Mấn đội đầu', variant: 'Đỏ', quantity: 1, unitPrice: 150000 },
   ];
 
   const depositResult = logic.computeInvoiceTotals(items, 400000, 'deposit');
+  assert.equal(depositResult.items[0].note, 'Bóp eo 2cm');
   assert.equal(depositResult.totalAmount, 1150000);
   assert.equal(depositResult.paidAmount, 400000);
   assert.equal(depositResult.remainingAmount, 750000);

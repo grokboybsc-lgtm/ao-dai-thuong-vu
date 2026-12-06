@@ -1218,7 +1218,7 @@ form#invoiceForm {
 
 .item-row {
   display: grid;
-  grid-template-columns: 2.2fr 1.3fr 0.7fr 1.2fr auto;
+  grid-template-columns: 2fr 1.2fr 1.5fr 1.1fr auto;
   gap: 8px;
   align-items: center;
 }
