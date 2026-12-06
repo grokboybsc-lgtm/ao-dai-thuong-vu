@@ -1311,10 +1311,6 @@
     );
   }
 
-  document.getElementById('btnSync').addEventListener('click', () => {
-    syncFromServer({ showSuccessToast: true });
-  });
-
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !hasOpenModal()) {
       syncFromServer();
