@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#8f1d27" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Áo Dài Thương Vũ" />
+  <title>Tiệm Áo Dài Thương Vũ — Quản Lý Hóa Đơn</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="brand">
+        <div class="brand-emblem" aria-hidden="true">ÁO DÀI</div>
+        <div>
+          <h1>Tiệm Áo Dài Thương Vũ</h1>
+          <p class="subtitle">Quản lý cho thuê &amp; bán áo dài • Theo dõi cọc, thanh toán &amp; cảnh báo ngày lấy</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="todayPill" class="today-pill" title="Ngày hệ thống hiện tại">Hôm nay: —</span>
+
+        <div class="notification-wrapper">
+          <button
+            type="button"
+            id="btnBell"
+            class="bell-btn"
+            aria-label="Thông báo lịch hẹn lấy áo"
+            aria-expanded="false"
+            title="Xem thông báo hạn lấy áo"
+          >
+            <svg class="bell-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span id="bellBadge" class="bell-badge hidden">0</span>
+          </button>
+
+          <div id="notifPanel" class="notif-panel hidden" role="region" aria-label="Danh sách thông báo">
+            <div class="notif-header">
+              <strong>Thông báo hạn lấy áo</strong>
+              <button type="button" id="btnTestBell" class="btn btn-xs btn-outline">Nghe thử chuông</button>
+            </div>
+            <div class="notif-controls">
+              <label class="toggle-row">
+                <input type="checkbox" id="chkSoundEnabled" checked />
+                <span>Phát tiếng chuông nhắc nhở</span>
+              </label>
+              <div class="desktop-notif-row">
+                <span id="desktopNotifStatus" class="notif-perm-text">Thông báo màn hình: Chưa bật</span>
+                <button type="button" id="btnEnableDesktopNotif" class="btn btn-xs btn-gold">Bật thông báo</button>
+              </div>
+            </div>
+            <div id="notifList" class="notif-list"></div>
+          </div>
+        </div>
+
+        <button type="button" id="btnSync" class="btn btn-outline" title="Đồng bộ dữ liệu mới nhất giữa các máy">Đồng bộ</button>
+        <button type="button" id="btnExport" class="btn btn-outline" title="Tải về file sao lưu JSON">Sao lưu</button>
+        <label class="btn btn-outline file-upload-btn" title="Khôi phục từ file JSON đã sao lưu">
+          Khôi phục
+          <input type="file" id="inputImport" accept=".json" hidden />
+        </label>
+        <button type="button" id="btnNewInvoice" class="btn btn-primary">+ Ghi hóa đơn mới</button>
+      </div>
+    </header>
+
+    <!-- Alert Banner (when urgent orders exist) -->
+    <section id="urgentBanner" class="urgent-banner no-print hidden" aria-live="polite"></section>
+
+    <!-- Summary Dashboard Cards -->
+    <section class="stats-grid no-print" aria-label="Thống kê nhanh">
+      <button type="button" class="stat-card stat-red" data-filter-click="alert_red">
+        <div class="stat-label">Cảnh báo ĐỎ (≤ 1 ngày)</div>
+        <div class="stat-value" id="statRedCount">0</div>
+        <div class="stat-hint">Đến hạn hôm nay / ngày mai / quá hạn</div>
+      </button>
+
+      <button type="button" class="stat-card stat-yellow" data-filter-click="alert_yellow">
+        <div class="stat-label">Cảnh báo VÀNG (trước 2 ngày)</div>
+        <div class="stat-value" id="statYellowCount">0</div>
+        <div class="stat-hint">Còn 2 ngày nữa tới hạn lấy</div>
+      </button>
+
+      <button type="button" class="stat-card stat-reserved" data-filter-click="reserved">
+        <div class="stat-label">Đang Đặt Trước</div>
+        <div class="stat-value" id="statReservedCount">0</div>
+        <div class="stat-hint" id="statRemainingMoney">Còn phải thu: 0 đ</div>
+      </button>
+
+      <button type="button" class="stat-card stat-picked" data-filter-click="picked_up">
+        <div class="stat-label">Đã Lấy / Hoàn Tất</div>
+        <div class="stat-value" id="statPickedUpCount">0</div>
+        <div class="stat-hint" id="statCollectedMoney">Đã thu: 0 đ</div>
+      </button>
+    </section>
+
+    <!-- Search & Filter Toolbar -->
+    <section class="toolbar no-print">
+      <div class="filter-tabs" role="tablist" aria-label="Bộ lọc hóa đơn">
+        <button type="button" class="tab-btn active" data-filter="all">Tất cả</button>
+        <button type="button" class="tab-btn" data-filter="alerts">Cảnh báo (Đỏ &amp; Vàng)</button>
+        <button type="button" class="tab-btn" data-filter="alert_red">Chỉ Đỏ (≤1 ngày)</button>
+        <button type="button" class="tab-btn" data-filter="alert_yellow">Chỉ Vàng (2 ngày)</button>
+        <button type="button" class="tab-btn" data-filter="reserved">Đặt trước</button>
+        <button type="button" class="tab-btn" data-filter="picked_up">Đã lấy</button>
+        <button type="button" class="tab-btn" data-filter="rent">Cho thuê</button>
+        <button type="button" class="tab-btn" data-filter="sale">Bán</button>
+      </div>
+
+      <div class="search-sort-group">
+        <div class="search-box">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="Tìm tên khách, SĐT, mã đơn, tên áo..."
+            aria-label="Tìm kiếm hóa đơn"
+          />
+        </div>
+        <select id="sortSelect" aria-label="Sắp xếp danh sách">
+          <option value="priority">Ưu tiên cảnh báo &amp; ngày lấy</option>
+          <option value="newest">Mới tạo gần nhất</option>
+          <option value="pickup_asc">Ngày lấy gần nhất</option>
+          <option value="remaining_desc">Còn thiếu nhiều nhất</option>
+        </select>
+      </div>
+    </section>
+
+    <!-- Legend -->
+    <div class="legend-bar no-print">
+      <span><strong>Quy tắc cảnh báo (cho đơn Đặt trước):</strong></span>
+      <span class="legend-item"><span class="dot dot-yellow"></span> Màu vàng: Trước ngày lấy <strong>2 ngày</strong></span>
+      <span class="legend-item"><span class="dot dot-red"></span> Màu đỏ: Trước ngày lấy <strong>1 ngày</strong>, hôm nay hoặc quá hạn</span>
+      <span class="legend-item"><span class="dot dot-green"></span> Xanh: <strong>Đã lấy</strong> (hết cảnh báo)</span>
+    </div>
+
+    <!-- Invoice List -->
+    <main class="invoice-section no-print">
+      <div id="invoiceContainer" class="invoice-list"></div>
+      <div id="emptyState" class="empty-state hidden">
+        <h3>Chưa có hóa đơn nào phù hợp</h3>
+        <p>Bấm <strong>"+ Ghi hóa đơn mới"</strong> để lập hóa đơn cho thuê hoặc bán áo dài.</p>
+        <div class="empty-actions">
+          <button type="button" id="btnResetFilter" class="btn btn-outline">Xem tất cả</button>
+          <button type="button" id="btnLoadDemo" class="btn btn-secondary">Tạo dữ liệu mẫu thử cảnh báo</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Storage status toast / footer -->
+    <footer class="app-footer no-print">
+      <span id="storageBadge">Đang lưu trữ an toàn trên máy chủ nội bộ (data/invoices.json)</span>
+    </footer>
+  </div>
+
+  <!-- Create / Edit Invoice Modal -->
+  <div id="invoiceModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="modalTitle">Ghi Hóa Đơn Áo Dài Mới</h2>
+        <button type="button" class="icon-close" data-close-modal="invoiceModal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <form id="invoiceForm" novalidate>
+        <input type="hidden" id="editingInvoiceId" />
+
+        <div id="formErrorBox" class="form-error hidden" role="alert"></div>
+
+        <!-- Row 1: Order Type & Status -->
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label>Loại giao dịch</label>
+            <div class="segmented-control">
+              <label class="seg-option">
+                <input type="radio" name="orderType" value="rent" checked />
+                <span>Cho thuê áo dài</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="orderType" value="sale" />
+                <span>Bán áo dài</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Mục trạng thái lấy hàng</label>
+            <div class="segmented-control">
+              <label class="seg-option">
+                <input type="radio" name="status" value="reserved" checked />
+                <span>Đặt trước</span>
+              </label>
+              <label class="seg-option">
+                <input type="radio" name="status" value="picked_up" />
+                <span>Đã lấy</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 2: Customer Info -->
+        <div class="form-grid-2">
+          <div class="form-group">
+            <label for="customerName">Tên khách hàng <span class="req">*</span></label>
+            <input type="text" id="customerName" required placeholder="VD: Nguyễn Thị Lan" />
+          </div>
+          <div class="form-group">
+            <label for="customerPhone">Số điện thoại</label>
+            <input type="tel" id="customerPhone" placeholder="VD: 0912 345 678" />
+          </div>
+        </div>
+
+        <!-- Row 3: Pickup & Return Dates + Live Alert Preview -->
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="pickupDate">Ngày lấy <span class="req">*</span></label>
+            <input type="date" id="pickupDate" required />
+          </div>
+          <div class="form-group" id="returnDateGroup">
+            <label for="returnDate">Ngày trả dự kiến (nếu thuê)</label>
+            <input type="date" id="returnDate" />
+          </div>
+          <div class="form-group">
+            <label>Xem trước cảnh báo</label>
+            <div id="pickupAlertPreview" class="alert-preview">—</div>
+          </div>
+        </div>
+
+        <!-- Row 4: Items List -->
+        <div class="form-section">
+          <div class="section-head">
+            <h3>Danh sách áo dài &amp; phụ kiện</h3>
+            <button type="button" id="btnAddItem" class="btn btn-sm btn-outline">+ Thêm dòng áo</button>
+          </div>
+          <div id="itemsContainer" class="items-editor"></div>
+        </div>
+
+        <!-- Row 5: Payment / Deposit -->
+        <div class="form-section payment-box">
+          <div class="section-head">
+            <h3>Tiền thanh toán / Tiền cọc</h3>
+            <div class="quick-pay-btns">
+              <button type="button" class="btn btn-xs btn-outline" data-quick-pay="0.3">Cọc 30%</button>
+              <button type="button" class="btn btn-xs btn-outline" data-quick-pay="0.5">Cọc 50%</button>
+              <button type="button" class="btn btn-xs btn-gold" data-quick-pay="1">Thanh toán đủ 100%</button>
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-group">
+              <label>Hình thức trả</label>
+              <div class="segmented-control">
+                <label class="seg-option">
+                  <input type="radio" name="paymentMode" value="deposit" checked />
+                  <span>Đặt cọc</span>
+                </label>
+                <label class="seg-option">
+                  <input type="radio" name="paymentMode" value="full" />
+                  <span>Thanh toán đủ</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="paidAmount">Số tiền đã trả / đặt cọc (VNĐ)</label>
+              <input type="number" id="paidAmount" min="0" step="1000" value="0" />
+            </div>
+
+            <div class="form-group">
+              <label for="paymentMethod">Phương thức</label>
+              <select id="paymentMethod">
+                <option value="Tiền mặt">Tiền mặt</option>
+                <option value="Chuyển khoản">Chuyển khoản</option>
+                <option value="Ví điện tử">Ví điện tử</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="totals-summary">
+            <div>
+              <span>Tổng tiền hóa đơn:</span>
+              <strong id="summaryTotal">0 đ</strong>
+            </div>
+            <div>
+              <span>Đã cọc / Đã thanh toán:</span>
+              <strong id="summaryPaid" class="text-green">0 đ</strong>
+            </div>
+            <div>
+              <span>Còn lại phải thu:</span>
+              <strong id="summaryRemaining" class="text-crimson">0 đ</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Row 6: Notes -->
+        <div class="form-group">
+          <label for="invoiceNote">Ghi chú (số đo, chỉnh sửa, mấn/guốc đi kèm...)</label>
+          <textarea id="invoiceNote" rows="2" placeholder="VD: Bóp eo 2cm, kèm mấn đỏ + guốc size 37"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="invoiceModal">Hủy</button>
+          <button type="submit" class="btn btn-primary" id="btnSubmitInvoice">Lưu hóa đơn</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Pickup Modal -->
+  <div id="pickupModal" class="modal-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="pickupModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="pickupModalTitle">Xác nhận khách đã lấy áo</h2>
+        <button type="button" class="icon-close" data-close-modal="pickupModal" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body" id="pickupModalBody"></div>
+      <div class="modal-footer modal-footer-stack">
+        <button type="button" id="btnPickupAndPayAll" class="btn btn-primary">Đã lấy &amp; Thu đủ số tiền còn lại</button>
+        <button type="button" id="btnPickupOnly" class="btn btn-outline">Chỉ đánh dấu Đã lấy (giữ nguyên tiền đã trả)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Receipt Modal -->
+  <div id="printModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+    <div class="modal-card modal-md">
+      <div class="modal-header no-print">
+        <h2 id="printModalTitle">Phiếu Hóa Đơn Áo Dài</h2>
+        <button type="button" class="icon-close" data-close-modal="printModal" aria-label="Đóng">&times;</button>
+      </div>
+      <div id="printReceiptArea" class="receipt-sheet"></div>
+      <div class="modal-footer no-print">
+        <button type="button" class="btn btn-outline" data-close-modal="printModal">Đóng</button>
+        <button type="button" id="btnDoPrint" class="btn btn-primary">In hóa đơn</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
+
+  <script src="shared/invoiceLogic.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

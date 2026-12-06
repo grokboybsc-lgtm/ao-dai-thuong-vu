@@ -1,0 +1,20 @@
+{
+  "name": "ao-dai-invoice-manager",
+  "version": "1.0.0",
+  "description": "Web quản lý hóa đơn cho thuê và bán áo dài, theo dõi đặt cọc, thanh toán, ngày lấy và cảnh báo hạn lấy",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "keywords": [
+    "ao-dai",
+    "invoice",
+    "rental",
+    "vietnam"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.12"
+  }
+}
