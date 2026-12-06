@@ -309,10 +309,33 @@
     };
   }
 
-  function summarizeRentalHistory(invoices) {
-    const historyList = (Array.isArray(invoices) ? invoices : []).filter(
-      (inv) => inv && inv.orderType === ORDER_TYPES.RENT && Boolean(inv.returned)
-    );
+  function getHistoryDateString(inv) {
+    if (!inv) return '';
+    const candidate = inv.returnedAt || inv.updatedAt || inv.pickupDate || '';
+    if (!candidate) return '';
+    if (parseCalendarDayIndex(candidate) !== null) return candidate.trim();
+    return toLocalDateString(new Date(candidate));
+  }
+
+  function isInvoiceInDateRange(dateStr, fromDate, toDate) {
+    const from = String(fromDate || '').trim();
+    const to = String(toDate || '').trim();
+    if (!from && !to) return true;
+    if (!dateStr) return false;
+    if (from && dateStr < from) return false;
+    if (to && dateStr > to) return false;
+    return true;
+  }
+
+  function summarizeRentalHistory(invoices, range) {
+    const fromDate = range && range.fromDate ? String(range.fromDate).trim() : '';
+    const toDate = range && range.toDate ? String(range.toDate).trim() : '';
+
+    const historyList = (Array.isArray(invoices) ? invoices : []).filter((inv) => {
+      if (!inv || inv.orderType !== ORDER_TYPES.RENT || !inv.returned) return false;
+      if (!fromDate && !toDate) return true;
+      return isInvoiceInDateRange(getHistoryDateString(inv), fromDate, toDate);
+    });
     let totalRentalAmount = 0;
     let totalPaidAmount = 0;
     let totalRemainingAmount = 0;
@@ -345,6 +368,8 @@
     formatVND,
     formatDateVN,
     summarizeInvoices,
+    getHistoryDateString,
+    isInvoiceInDateRange,
     summarizeRentalHistory,
   };
 });

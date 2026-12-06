@@ -17,6 +17,8 @@
     filter: 'all',
     search: '',
     sort: 'priority',
+    historyFromDate: '',
+    historyToDate: '',
     storageMode: 'api', // 'api' | 'supabase' | 'local'
     pendingPickupId: null,
     soundEnabled: localStorage.getItem(SOUND_PREF_KEY) !== 'false',
@@ -594,6 +596,10 @@
 
       if (state.filter === 'history') {
         if (!canViewHistory() || !isHistoryItem) return false;
+        const histDate = logic.getHistoryDateString(invoice);
+        if (!logic.isInvoiceInDateRange(histDate, state.historyFromDate, state.historyToDate)) {
+          return false;
+        }
       } else {
         if (isHistoryItem) return false;
         if (state.filter === 'alerts') {
@@ -695,17 +701,40 @@
       btn.classList.toggle('active', btn.dataset.filter === state.filter);
     });
 
-    const historyStats = logic.summarizeRentalHistory(state.invoices);
-    el.historyCountBadge.textContent = historyStats.count;
+    const allHistoryStats = logic.summarizeRentalHistory(state.invoices);
+    el.historyCountBadge.textContent = allHistoryStats.count;
 
     if (state.filter === 'history' && allowHistory) {
       el.historySummaryBar.classList.remove('hidden');
+      const historyStats = logic.summarizeRentalHistory(state.invoices, {
+        fromDate: state.historyFromDate,
+        toDate: state.historyToDate,
+      });
+
+      let rangeNote = '(tất cả thời gian)';
+      if (state.historyFromDate && state.historyToDate) {
+        rangeNote = `(từ ${logic.formatDateVN(state.historyFromDate)} đến ${logic.formatDateVN(state.historyToDate)})`;
+      } else if (state.historyFromDate) {
+        rangeNote = `(từ ngày ${logic.formatDateVN(state.historyFromDate)})`;
+      } else if (state.historyToDate) {
+        rangeNote = `(đến ngày ${logic.formatDateVN(state.historyToDate)})`;
+      }
+
       const remainingHtml =
         historyStats.totalRemainingAmount > 0
           ? `<div class="history-metric-item"><span>Còn thiếu chưa thu</span><strong class="text-crimson">${logic.formatVND(historyStats.totalRemainingAmount)}</strong></div>`
           : '';
       el.historySummaryBar.innerHTML = `
-        <div class="history-summary-title">📋 Lịch sử cho thuê (các đơn đã trả áo)</div>
+        <div class="history-summary-top">
+          <div class="history-summary-title">📋 Lịch sử cho thuê <span class="history-range-note">${rangeNote}</span></div>
+          <div class="history-date-filter">
+            <label>Từ ngày <input type="date" id="historyFromDate" value="${escapeHtml(state.historyFromDate)}" /></label>
+            <label>Đến ngày <input type="date" id="historyToDate" value="${escapeHtml(state.historyToDate)}" /></label>
+            <button type="button" id="btnHistoryToday" class="btn btn-xs btn-outline">Hôm nay</button>
+            <button type="button" id="btnHistoryMonth" class="btn btn-xs btn-outline">Tháng này</button>
+            <button type="button" id="btnHistoryAll" class="btn btn-xs btn-outline">Tất cả</button>
+          </div>
+        </div>
         <div class="history-summary-metrics">
           <div class="history-metric-item">
             <span>Số đơn đã trả</span>
@@ -722,6 +751,31 @@
           ${remainingHtml}
         </div>
       `;
+
+      document.getElementById('historyFromDate').addEventListener('change', (e) => {
+        state.historyFromDate = e.target.value;
+        render();
+      });
+      document.getElementById('historyToDate').addEventListener('change', (e) => {
+        state.historyToDate = e.target.value;
+        render();
+      });
+      document.getElementById('btnHistoryToday').addEventListener('click', () => {
+        state.historyFromDate = state.today;
+        state.historyToDate = state.today;
+        render();
+      });
+      document.getElementById('btnHistoryMonth').addEventListener('click', () => {
+        const monthPrefix = state.today.slice(0, 7);
+        state.historyFromDate = `${monthPrefix}-01`;
+        state.historyToDate = state.today;
+        render();
+      });
+      document.getElementById('btnHistoryAll').addEventListener('click', () => {
+        state.historyFromDate = '';
+        state.historyToDate = '';
+        render();
+      });
     } else {
       el.historySummaryBar.classList.add('hidden');
     }

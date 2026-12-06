@@ -79,19 +79,37 @@ test('getPickupAlert triggers yellow 2 days before and red 1 day before (or due/
   );
 });
 
-test('summarizeRentalHistory calculates count and total rental amount for returned rentals only', () => {
-  const result = logic.summarizeRentalHistory([
-    { orderType: 'rent', status: 'picked_up', returned: true, totalAmount: 650000, paidAmount: 650000, remainingAmount: 0 },
-    { orderType: 'rent', status: 'picked_up', returned: true, totalAmount: 500000, paidAmount: 300000, remainingAmount: 200000 },
+test('summarizeRentalHistory calculates count and total rental amount for returned rentals and date ranges', () => {
+  const sampleHistory = [
+    { orderType: 'rent', status: 'picked_up', returned: true, returnedAt: '2026-12-01', totalAmount: 650000, paidAmount: 650000, remainingAmount: 0 },
+    { orderType: 'rent', status: 'picked_up', returned: true, returnedAt: '2026-12-05', totalAmount: 500000, paidAmount: 300000, remainingAmount: 200000 },
+    { orderType: 'rent', status: 'picked_up', returned: true, returnedAt: '2026-12-10', totalAmount: 400000, paidAmount: 400000, remainingAmount: 0 },
     // Picked up (currently rented) but NOT returned yet -> must NOT enter history
     { orderType: 'rent', status: 'picked_up', returned: false, totalAmount: 900000, paidAmount: 400000, remainingAmount: 500000 },
     { orderType: 'sale', status: 'picked_up', returned: false, totalAmount: 2200000, paidAmount: 2200000, remainingAmount: 0 },
-  ]);
+  ];
 
-  assert.equal(result.count, 2);
-  assert.equal(result.totalRentalAmount, 1150000);
-  assert.equal(result.totalPaidAmount, 950000);
-  assert.equal(result.totalRemainingAmount, 200000);
+  const allResult = logic.summarizeRentalHistory(sampleHistory);
+  assert.equal(allResult.count, 3);
+  assert.equal(allResult.totalRentalAmount, 1550000);
+  assert.equal(allResult.totalPaidAmount, 1350000);
+  assert.equal(allResult.totalRemainingAmount, 200000);
+
+  const rangeResult = logic.summarizeRentalHistory(sampleHistory, {
+    fromDate: '2026-12-01',
+    toDate: '2026-12-06',
+  });
+  assert.equal(rangeResult.count, 2);
+  assert.equal(rangeResult.totalRentalAmount, 1150000);
+  assert.equal(rangeResult.totalPaidAmount, 950000);
+  assert.equal(rangeResult.totalRemainingAmount, 200000);
+
+  const singleDay = logic.summarizeRentalHistory(sampleHistory, {
+    fromDate: '2026-12-10',
+    toDate: '2026-12-10',
+  });
+  assert.equal(singleDay.count, 1);
+  assert.equal(singleDay.totalRentalAmount, 400000);
 });
 
 test('computeInvoiceTotals calculates deposit, full payment, and remaining balance accurately', () => {
