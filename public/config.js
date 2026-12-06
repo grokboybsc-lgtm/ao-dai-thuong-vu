@@ -1,0 +1,9 @@
+(function (root) {
+  'use strict';
+
+  root.AO_DAI_CONFIG = {
+    supabaseUrl: 'https://itaxdlurvlfzdvffmfpf.supabase.co',
+    supabaseKey: 'sb_publishable_aLYYBIAwCsXVZk-gVbL_UA_wGjdR-uX',
+    defaultEmailDomain: 'thuongvu.vn',
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

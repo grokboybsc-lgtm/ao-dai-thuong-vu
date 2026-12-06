@@ -244,3 +244,78 @@ test('Netlify Function API syncs invoices via Netlify Blobs store across request
   assert.equal(syncData.invoices.length, 5);
   assert.equal(syncData.invoices[0].customerName, 'Đặng Bảo Ngọc');
 });
+
+test('Supabase store normalizes username, signs in, refreshes expired token, and syncs invoices', async () => {
+  const { normalizeLoginEmail, createSupabaseStore } = require('../public/supabaseStore');
+
+  assert.equal(normalizeLoginEmail('aodaithuongvu', 'thuongvu.vn'), 'aodaithuongvu@thuongvu.vn');
+  assert.equal(normalizeLoginEmail('shop@example.com', 'thuongvu.vn'), 'shop@example.com');
+
+  const rows = [];
+  let tokenVersion = 1;
+  let forceExpiredOnce = true;
+
+  const mockFetch = async (url, init = {}) => {
+    if (url.includes('/auth/v1/token?grant_type=password')) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.email, 'aodaithuongvu@thuongvu.vn');
+      assert.equal(body.password, '123456');
+      return new Response(
+        JSON.stringify({
+          access_token: 'tok_v1',
+          refresh_token: 'ref_1',
+          user: { email: body.email },
+        }),
+        { status: 200 }
+      );
+    }
+
+    if (url.includes('/auth/v1/token?grant_type=refresh_token')) {
+      tokenVersion = 2;
+      return new Response(
+        JSON.stringify({
+          access_token: 'tok_v2',
+          refresh_token: 'ref_2',
+          user: { email: 'aodaithuongvu@thuongvu.vn' },
+        }),
+        { status: 200 }
+      );
+    }
+
+    if (url.includes('/rest/v1/invoices')) {
+      assert.equal(init.headers.apikey, 'sb_publishable_test');
+      if (forceExpiredOnce && init.headers.Authorization === 'Bearer tok_v1') {
+        forceExpiredOnce = false;
+        return new Response(JSON.stringify({ message: 'JWT expired' }), { status: 401 });
+      }
+      assert.equal(init.headers.Authorization, `Bearer tok_v${tokenVersion}`);
+
+      if (init.method === 'POST') {
+        const body = JSON.parse(init.body);
+        rows.unshift(body);
+        return new Response('', { status: 201 });
+      }
+      if (init.method === 'GET') {
+        return new Response(JSON.stringify(rows), { status: 200 });
+      }
+    }
+
+    return new Response('Not found', { status: 404 });
+  };
+
+  const store = createSupabaseStore({
+    supabaseUrl: 'https://example.supabase.co',
+    supabaseKey: 'sb_publishable_test',
+    defaultEmailDomain: 'thuongvu.vn',
+    fetchFn: mockFetch,
+  });
+
+  await store.signIn('aodaithuongvu', '123456');
+  assert.equal(store.isAuthenticated(), true);
+
+  await store.insertInvoice({ id: 'inv-1', code: 'AD-001', customerName: 'Lan', updatedAt: '2026-12-06T00:00:00Z' });
+  const list = await store.listInvoices();
+  assert.equal(list.length, 1);
+  assert.equal(list[0].customerName, 'Lan');
+  assert.equal(tokenVersion, 2);
+});

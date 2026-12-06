@@ -1359,6 +1359,30 @@ form#invoiceForm {
   z-index: 80;
 }
 
+.auth-backdrop {
+  background: rgba(25, 16, 12, 0.72);
+  align-items: center;
+  z-index: 70;
+}
+
+.auth-form {
+  padding: 18px 22px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.auth-hint {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--ink-muted);
+}
+
+.btn-full {
+  width: 100%;
+  padding: 11px 16px;
+}
+
 /* Responsive */
 @media (max-width: 1024px) {
   .stats-grid {

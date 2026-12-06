@@ -66,6 +66,7 @@
           <input type="file" id="inputImport" accept=".json" hidden />
         </label>
         <button type="button" id="btnNewInvoice" class="btn btn-primary">+ Ghi hóa đơn mới</button>
+        <button type="button" id="btnSignOut" class="btn btn-outline hidden" title="Đăng xuất tài khoản">Đăng xuất</button>
       </div>
     </header>
 
@@ -312,9 +313,33 @@
     </div>
   </div>
 
+  <!-- Supabase Login Modal -->
+  <div id="authModal" class="modal-backdrop auth-backdrop hidden no-print" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="authModalTitle">Đăng Nhập Tiệm Áo Dài Thương Vũ</h2>
+      </div>
+      <form id="authForm" class="auth-form" novalidate>
+        <p class="auth-hint">Đăng nhập 1 lần để đồng bộ sổ hóa đơn giữa điện thoại và máy tính.</p>
+        <div id="authErrorBox" class="form-error hidden" role="alert"></div>
+        <div class="form-group">
+          <label for="authUsername">Tài khoản</label>
+          <input type="text" id="authUsername" autocomplete="username" placeholder="VD: aodaithuongvu" required />
+        </div>
+        <div class="form-group">
+          <label for="authPassword">Mật khẩu</label>
+          <input type="password" id="authPassword" autocomplete="current-password" placeholder="Nhập mật khẩu" required />
+        </div>
+        <button type="submit" id="btnAuthSubmit" class="btn btn-primary btn-full">Đăng nhập</button>
+      </form>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden no-print" role="status" aria-live="polite"></div>
 
+  <script src="config.js"></script>
   <script src="shared/invoiceLogic.js"></script>
+  <script src="supabaseStore.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

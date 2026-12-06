@@ -2,6 +2,12 @@
   'use strict';
 
   const logic = window.AoDaiLogic;
+  const appConfig = window.AO_DAI_CONFIG || {};
+  const supabaseStore =
+    window.AoDaiSupabaseStore && appConfig.supabaseUrl && appConfig.supabaseKey
+      ? window.AoDaiSupabaseStore.createSupabaseStore(appConfig)
+      : null;
+
   const LOCAL_STORAGE_KEY = 'ao_dai_invoices_v1';
   const SOUND_PREF_KEY = 'ao_dai_bell_sound_v1';
 
@@ -11,7 +17,7 @@
     filter: 'all',
     search: '',
     sort: 'priority',
-    usingLocalStorage: false,
+    storageMode: 'api', // 'api' | 'supabase' | 'local'
     pendingPickupId: null,
     soundEnabled: localStorage.getItem(SOUND_PREF_KEY) !== 'false',
     notifiedKeys: new Set(),
@@ -29,6 +35,15 @@
     searchInput: document.getElementById('searchInput'),
     sortSelect: document.getElementById('sortSelect'),
     storageBadge: document.getElementById('storageBadge'),
+    btnSignOut: document.getElementById('btnSignOut'),
+
+    // Auth Modal
+    authModal: document.getElementById('authModal'),
+    authForm: document.getElementById('authForm'),
+    authErrorBox: document.getElementById('authErrorBox'),
+    authUsername: document.getElementById('authUsername'),
+    authPassword: document.getElementById('authPassword'),
+    btnAuthSubmit: document.getElementById('btnAuthSubmit'),
 
     // Notification Bell
     btnBell: document.getElementById('btnBell'),
@@ -283,34 +298,143 @@
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(list));
   }
 
+  function generateClientCode(existingList) {
+    let maxNum = 0;
+    for (const inv of existingList) {
+      const match = /^AD-(\d+)$/.exec(String(inv.code || ''));
+      if (match) {
+        const n = Number(match[1]);
+        if (n > maxNum) maxNum = n;
+      }
+    }
+    return `AD-${String(maxNum + 1).padStart(3, '0')}`;
+  }
+
+  function buildClientInvoiceRecord(payload, existing) {
+    const totals = logic.computeInvoiceTotals(
+      payload.items,
+      payload.paidAmount,
+      payload.paymentMode
+    );
+    const now = new Date().toISOString();
+    const orderType = payload.orderType === 'sale' ? 'sale' : 'rent';
+    const returned = orderType === 'rent' && Boolean(payload.returned);
+    const status = returned || payload.status === 'picked_up' ? 'picked_up' : 'reserved';
+
+    return {
+      id: existing ? existing.id : (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+      code:
+        String(payload.code || '').trim() ||
+        (existing ? existing.code : generateClientCode(state.invoices)),
+      orderType,
+      customerName: String(payload.customerName || '').trim(),
+      customerPhone: String(payload.customerPhone || '').trim(),
+      note: String(payload.note || '').trim(),
+      ...totals,
+      paymentMethod: String(payload.paymentMethod || 'Tiền mặt').trim(),
+      pickupDate: String(payload.pickupDate || '').trim(),
+      returnDate: orderType === 'rent' ? String(payload.returnDate || '').trim() : '',
+      status,
+      returned,
+      returnedAt: returned ? (existing && existing.returnedAt) || now : '',
+      pickedUpAt: status === 'picked_up' ? (existing && existing.pickedUpAt) || now : '',
+      createdAt: existing ? existing.createdAt : now,
+      updatedAt: now,
+    };
+  }
+
+  function showAuthModal(message = '') {
+    if (message) {
+      el.authErrorBox.textContent = message;
+      el.authErrorBox.classList.remove('hidden');
+    } else {
+      el.authErrorBox.classList.add('hidden');
+    }
+    el.authModal.classList.remove('hidden');
+    el.authUsername.focus();
+  }
+
+  function hideAuthModal() {
+    el.authModal.classList.add('hidden');
+    el.authErrorBox.classList.add('hidden');
+  }
+
+  function handleSupabaseError(err) {
+    if (err && err.code === 'AUTH_REQUIRED') {
+      showAuthModal(err.message);
+      return true;
+    }
+    return false;
+  }
+
+  async function loadSupabaseInvoices() {
+    if (!supabaseStore || !supabaseStore.isAuthenticated()) {
+      state.invoices = [];
+      updateStorageBadge();
+      render();
+      showAuthModal();
+      return;
+    }
+    try {
+      state.invoices = await supabaseStore.listInvoices();
+      state.today = logic.toLocalDateString(new Date());
+      hideAuthModal();
+      updateStorageBadge();
+      render();
+    } catch (err) {
+      if (!handleSupabaseError(err)) {
+        showToast(err.message || 'Lỗi tải dữ liệu từ Supabase');
+      }
+    }
+  }
+
   async function fetchInvoices() {
     if (window.location.protocol === 'file:') {
-      state.usingLocalStorage = true;
+      state.storageMode = 'local';
       state.invoices = loadFromLocalStorage();
       updateStorageBadge();
       render();
       return;
     }
 
+    if (supabaseStore && window.location.hostname.endsWith('.github.io')) {
+      state.storageMode = 'supabase';
+      await loadSupabaseInvoices();
+      return;
+    }
+
     try {
       const data = await apiRequest('/api/invoices');
-      state.usingLocalStorage = false;
+      state.storageMode = 'api';
       state.invoices = Array.isArray(data.invoices) ? data.invoices : [];
       state.today = data.today || logic.toLocalDateString(new Date());
       updateStorageBadge();
       render();
     } catch {
-      state.usingLocalStorage = true;
-      state.invoices = loadFromLocalStorage();
-      updateStorageBadge();
-      render();
+      if (supabaseStore) {
+        state.storageMode = 'supabase';
+        await loadSupabaseInvoices();
+      } else {
+        state.storageMode = 'local';
+        state.invoices = loadFromLocalStorage();
+        updateStorageBadge();
+        render();
+      }
     }
   }
 
   function updateStorageBadge() {
-    if (state.usingLocalStorage) {
+    el.btnSignOut.classList.toggle('hidden', state.storageMode !== 'supabase' || !supabaseStore || !supabaseStore.isAuthenticated());
+
+    if (state.storageMode === 'local') {
       el.storageBadge.textContent =
         'Chế độ trình duyệt độc lập (lưu trong bộ nhớ trình duyệt — nên bấm Sao lưu định kỳ)';
+      return;
+    }
+
+    if (state.storageMode === 'supabase') {
+      el.storageBadge.textContent =
+        'Đang đồng bộ đám mây Supabase (dùng chung giữa điện thoại & máy tính)';
       return;
     }
 
@@ -325,7 +449,7 @@
   }
 
   async function createInvoice(payload) {
-    if (!state.usingLocalStorage) {
+    if (state.storageMode === 'api') {
       const data = await apiRequest('/api/invoices', {
         method: 'POST',
         body: JSON.stringify(payload),
@@ -334,27 +458,25 @@
       return data.invoice;
     }
 
-    const totals = logic.computeInvoiceTotals(
-      payload.items,
-      payload.paidAmount,
-      payload.paymentMode
-    );
-    const now = new Date().toISOString();
-    const record = {
-      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-      code: `AD-${String(state.invoices.length + 1).padStart(3, '0')}`,
-      ...payload,
-      ...totals,
-      createdAt: now,
-      updatedAt: now,
-    };
+    const record = buildClientInvoiceRecord(payload, null);
+    if (state.storageMode === 'supabase') {
+      try {
+        await supabaseStore.insertInvoice(record);
+      } catch (err) {
+        handleSupabaseError(err);
+        throw err;
+      }
+      state.invoices.unshift(record);
+      return record;
+    }
+
     state.invoices.unshift(record);
     saveToLocalStorage(state.invoices);
     return record;
   }
 
   async function updateInvoice(id, payload) {
-    if (!state.usingLocalStorage) {
+    if (state.storageMode === 'api') {
       const data = await apiRequest(`/api/invoices/${encodeURIComponent(id)}`, {
         method: 'PUT',
         body: JSON.stringify(payload),
@@ -367,38 +489,43 @@
     const idx = state.invoices.findIndex((i) => i.id === id);
     if (idx === -1) throw new Error('Không tìm thấy hóa đơn.');
     const merged = { ...state.invoices[idx], ...payload };
-    const totals = logic.computeInvoiceTotals(
-      merged.items,
-      merged.paidAmount,
-      merged.paymentMode
-    );
-    const updated = {
-      ...merged,
-      ...totals,
-      returned: merged.orderType === 'rent' ? Boolean(merged.returned) : false,
-      status:
-        merged.orderType === 'rent' && merged.returned
-          ? 'picked_up'
-          : merged.status,
-      updatedAt: new Date().toISOString(),
-    };
+    const updated = buildClientInvoiceRecord(merged, state.invoices[idx]);
+
+    if (state.storageMode === 'supabase') {
+      try {
+        await supabaseStore.updateInvoiceRecord(updated);
+      } catch (err) {
+        handleSupabaseError(err);
+        throw err;
+      }
+      state.invoices[idx] = updated;
+      return updated;
+    }
+
     state.invoices[idx] = updated;
     saveToLocalStorage(state.invoices);
     return updated;
   }
 
   async function deleteInvoice(id) {
-    if (!state.usingLocalStorage) {
+    if (state.storageMode === 'api') {
       await apiRequest(`/api/invoices/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
+    } else if (state.storageMode === 'supabase') {
+      try {
+        await supabaseStore.deleteInvoiceRecord(id);
+      } catch (err) {
+        handleSupabaseError(err);
+        throw err;
+      }
     }
     state.invoices = state.invoices.filter((i) => i.id !== id);
-    if (state.usingLocalStorage) saveToLocalStorage(state.invoices);
+    if (state.storageMode === 'local') saveToLocalStorage(state.invoices);
   }
 
   async function seedSampleData() {
-    if (!state.usingLocalStorage) {
+    if (state.storageMode === 'api') {
       const data = await apiRequest('/api/invoices/seed', { method: 'POST' });
       state.invoices = data.invoices || [];
       render();
@@ -1199,12 +1326,19 @@
       if (!Array.isArray(invoices)) {
         throw new Error('File không đúng định dạng sao lưu.');
       }
-      if (!state.usingLocalStorage) {
+      if (state.storageMode === 'api') {
         const res = await apiRequest('/api/invoices/import', {
           method: 'POST',
           body: JSON.stringify({ invoices }),
         });
         state.invoices = res.invoices || [];
+      } else if (state.storageMode === 'supabase') {
+        const normalized = [];
+        for (const item of invoices) {
+          normalized.push(buildClientInvoiceRecord(item, item.id ? item : null));
+        }
+        await supabaseStore.replaceAllInvoices(normalized);
+        state.invoices = normalized;
       } else {
         state.invoices = invoices;
         saveToLocalStorage(state.invoices);
@@ -1287,16 +1421,24 @@
   });
 
   async function syncFromServer({ showSuccessToast = false } = {}) {
-    if (state.usingLocalStorage || window.location.protocol === 'file:') return;
+    if (state.storageMode === 'local' || window.location.protocol === 'file:') return;
     try {
-      const data = await apiRequest('/api/invoices');
-      state.invoices = Array.isArray(data.invoices) ? data.invoices : [];
-      state.today = data.today || logic.toLocalDateString(new Date());
-      render();
+      if (state.storageMode === 'supabase') {
+        if (!supabaseStore || !supabaseStore.isAuthenticated()) return;
+        state.invoices = await supabaseStore.listInvoices();
+        state.today = logic.toLocalDateString(new Date());
+        render();
+      } else {
+        const data = await apiRequest('/api/invoices');
+        state.invoices = Array.isArray(data.invoices) ? data.invoices : [];
+        state.today = data.today || logic.toLocalDateString(new Date());
+        render();
+      }
       if (showSuccessToast) {
         showToast('Đã đồng bộ dữ liệu mới nhất.');
       }
-    } catch {
+    } catch (err) {
+      handleSupabaseError(err);
       if (showSuccessToast) {
         showToast('Không thể kết nối máy chủ để đồng bộ.');
       }
@@ -1307,9 +1449,40 @@
     return (
       !el.invoiceModal.classList.contains('hidden') ||
       !el.pickupModal.classList.contains('hidden') ||
-      !el.printModal.classList.contains('hidden')
+      !el.printModal.classList.contains('hidden') ||
+      !el.authModal.classList.contains('hidden')
     );
   }
+
+  el.authForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!supabaseStore) return;
+    el.authErrorBox.classList.add('hidden');
+    el.btnAuthSubmit.disabled = true;
+    el.btnAuthSubmit.textContent = 'Đang đăng nhập...';
+
+    try {
+      await supabaseStore.signIn(el.authUsername.value, el.authPassword.value);
+      el.authPassword.value = '';
+      await loadSupabaseInvoices();
+      showToast('Đăng nhập thành công!');
+    } catch (err) {
+      el.authErrorBox.textContent = err.message || 'Đăng nhập thất bại.';
+      el.authErrorBox.classList.remove('hidden');
+    } finally {
+      el.btnAuthSubmit.disabled = false;
+      el.btnAuthSubmit.textContent = 'Đăng nhập';
+    }
+  });
+
+  el.btnSignOut.addEventListener('click', async () => {
+    if (!supabaseStore) return;
+    await supabaseStore.signOut();
+    state.invoices = [];
+    updateStorageBadge();
+    render();
+    showAuthModal();
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && !hasOpenModal()) {
