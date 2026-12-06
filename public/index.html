@@ -196,10 +196,6 @@
           <div class="form-group" id="returnDateGroup">
             <label for="returnDate">Ngày trả dự kiến (nếu thuê)</label>
             <input type="date" id="returnDate" />
-            <label class="returned-check-box">
-              <input type="checkbox" id="returnedCheckbox" />
-              <span id="returnedCheckboxText">Chưa trả</span>
-            </label>
           </div>
           <div class="form-group">
             <label>Xem trước cảnh báo</label>
@@ -243,7 +239,7 @@
             </div>
 
             <div class="form-group">
-              <label for="paidAmount">Số tiền đã trả / đặt cọc (VNĐ)</label>
+              <label for="paidAmount">Số tiền đặt cọc / thanh toán (VNĐ)</label>
               <input type="number" id="paidAmount" min="0" step="1000" value="0" />
             </div>
 
@@ -297,7 +293,7 @@
       <div class="modal-body" id="pickupModalBody"></div>
       <div class="modal-footer modal-footer-stack">
         <button type="button" id="btnPickupAndPayAll" class="btn btn-primary">Đã lấy &amp; Thu đủ số tiền còn lại</button>
-        <button type="button" id="btnPickupOnly" class="btn btn-outline">Chỉ đánh dấu Đã lấy (giữ nguyên tiền đã trả)</button>
+        <button type="button" id="btnPickupOnly" class="btn btn-outline">Chỉ đánh dấu Đã lấy (giữ nguyên tiền đã thu)</button>
       </div>
     </div>
   </div>

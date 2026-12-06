@@ -51,8 +51,6 @@
     pickupDate: document.getElementById('pickupDate'),
     returnDate: document.getElementById('returnDate'),
     returnDateGroup: document.getElementById('returnDateGroup'),
-    returnedCheckbox: document.getElementById('returnedCheckbox'),
-    returnedCheckboxText: document.getElementById('returnedCheckboxText'),
     pickupAlertPreview: document.getElementById('pickupAlertPreview'),
     itemsContainer: document.getElementById('itemsContainer'),
     paidAmount: document.getElementById('paidAmount'),
@@ -652,7 +650,7 @@
     const paidLabel =
       inv.paymentMode === 'full' && inv.remainingAmount === 0
         ? 'Đã thanh toán'
-        : 'Đã đặt cọc / trả';
+        : 'Đã đặt cọc';
 
     const primaryAction = isPickedUp
       ? `<button type="button" class="btn btn-sm btn-secondary" data-action="revert-reserved" data-id="${escapeHtml(inv.id)}">Chuyển lại Đặt trước</button>`
@@ -770,24 +768,7 @@
 
   function updateReturnDateVisibility() {
     const orderType = getSelectedRadio('orderType');
-    const status = getSelectedRadio('status');
     el.returnDateGroup.classList.toggle('hidden', orderType === 'sale');
-
-    const returnedBox = el.returnedCheckbox.closest('.returned-check-box');
-    const canMarkReturned = orderType === 'rent' && status === 'picked_up';
-    if (!canMarkReturned) {
-      el.returnedCheckbox.checked = false;
-    }
-    if (returnedBox) {
-      returnedBox.classList.toggle('hidden', !canMarkReturned);
-    }
-    updateReturnedCheckboxText();
-  }
-
-  function updateReturnedCheckboxText() {
-    el.returnedCheckboxText.textContent = el.returnedCheckbox.checked
-      ? 'Đã trả áo (Hoàn tất — vào Lịch sử)'
-      : 'Chưa trả';
   }
 
   function updatePickupAlertPreview() {
@@ -842,7 +823,6 @@
     tomorrow.setDate(tomorrow.getDate() + 2);
     el.pickupDate.value = logic.toLocalDateString(tomorrow);
     el.returnDate.value = '';
-    el.returnedCheckbox.checked = false;
     el.paidAmount.value = '0';
     el.paymentMethod.value = 'Tiền mặt';
 
@@ -869,7 +849,6 @@
     el.customerPhone.value = invoice.customerPhone || '';
     el.pickupDate.value = invoice.pickupDate || state.today;
     el.returnDate.value = invoice.returnDate || '';
-    el.returnedCheckbox.checked = Boolean(invoice.returned);
     el.paidAmount.value = Number(invoice.paidAmount) || 0;
     el.paymentMethod.value = invoice.paymentMethod || 'Tiền mặt';
     el.invoiceNote.value = invoice.note || '';
@@ -984,14 +963,6 @@
     radio.addEventListener('change', updateReturnDateVisibility);
   });
 
-  el.returnedCheckbox.addEventListener('change', () => {
-    updateReturnedCheckboxText();
-    if (el.returnedCheckbox.checked) {
-      setSelectedRadio('status', 'picked_up');
-      updatePickupAlertPreview();
-    }
-  });
-
   el.invoiceForm.querySelectorAll('input[name="status"]').forEach((radio) => {
     radio.addEventListener('change', () => {
       updateReturnDateVisibility();
@@ -1037,11 +1008,16 @@
     e.preventDefault();
     el.formErrorBox.classList.add('hidden');
 
+    const editingId = el.editingInvoiceId.value;
+    const existingInv = editingId ? state.invoices.find((i) => i.id === editingId) : null;
     const orderType = getSelectedRadio('orderType');
-    const returned = orderType === 'rent' && el.returnedCheckbox.checked;
+    const status = getSelectedRadio('status');
+    const returned =
+      orderType === 'rent' && status === 'picked_up' && Boolean(existingInv && existingInv.returned);
+
     const payload = {
       orderType,
-      status: returned ? 'picked_up' : getSelectedRadio('status'),
+      status,
       customerName: el.customerName.value.trim(),
       customerPhone: el.customerPhone.value.trim(),
       pickupDate: el.pickupDate.value,
@@ -1062,7 +1038,6 @@
     }
 
     try {
-      const editingId = el.editingInvoiceId.value;
       if (editingId) {
         await updateInvoice(editingId, payload);
         showToast('Đã cập nhật hóa đơn.');
@@ -1125,7 +1100,7 @@
       if ((inv.remainingAmount || 0) > 0) {
         state.pendingPickupId = id;
         el.pickupModalBody.innerHTML = `
-          <p>Khách hàng <strong>${escapeHtml(inv.customerName)}</strong> (đơn <strong>${escapeHtml(inv.code)}</strong>) đã trả trước <strong>${logic.formatVND(inv.paidAmount)}</strong>.</p>
+          <p>Khách hàng <strong>${escapeHtml(inv.customerName)}</strong> (đơn <strong>${escapeHtml(inv.code)}</strong>) đã thanh toán / cọc trước <strong>${logic.formatVND(inv.paidAmount)}</strong>.</p>
           <p>Số tiền còn thiếu: <strong class="text-crimson">${logic.formatVND(inv.remainingAmount)}</strong>.</p>
           <p>Bạn có muốn đánh dấu đã thu đủ số tiền còn lại khi giao áo không?</p>
         `;
