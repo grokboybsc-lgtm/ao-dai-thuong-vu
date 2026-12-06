@@ -16,20 +16,28 @@
     return `${raw}@${defaultDomain || 'thuongvu.vn'}`;
   }
 
-  function canViewHistory(email, restrictedHistoryEmails) {
+  function canViewHistory(email, restrictedHistoryEmails, allowedHistoryEmails) {
     const normalizedEmail = String(email || '').trim().toLowerCase();
     if (!normalizedEmail) return false;
     const blocked = Array.isArray(restrictedHistoryEmails)
       ? restrictedHistoryEmails.map((e) => String(e || '').trim().toLowerCase())
-      : ['nhanvien@gmail.com'];
-    return !blocked.includes(normalizedEmail);
+      : ['nhanvien@gmail.com', 'quanly@gmail.com'];
+    if (blocked.includes(normalizedEmail)) return false;
+
+    if (Array.isArray(allowedHistoryEmails) && allowedHistoryEmails.length > 0) {
+      const allowed = allowedHistoryEmails.map((e) => String(e || '').trim().toLowerCase());
+      return allowed.includes(normalizedEmail);
+    }
+    return true;
   }
 
   function createSupabaseStore(options) {
     const baseUrl = String(options.supabaseUrl || '').replace(/\/+$/, '');
     const apiKey = String(options.supabaseKey || '');
     const defaultDomain = options.defaultEmailDomain || 'thuongvu.vn';
-    const restrictedHistoryEmails = options.restrictedHistoryEmails || ['nhanvien@gmail.com'];
+    const restrictedHistoryEmails =
+      options.restrictedHistoryEmails || ['nhanvien@gmail.com', 'quanly@gmail.com'];
+    const allowedHistoryEmails = options.allowedHistoryEmails || null;
     const fetchFn = options.fetchFn || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     const storage =
       options.storage ||
@@ -261,7 +269,11 @@
       getSession,
       canCurrentUserViewHistory: () => {
         const session = getSession();
-        return canViewHistory(session && session.user && session.user.email, restrictedHistoryEmails);
+        return canViewHistory(
+          session && session.user && session.user.email,
+          restrictedHistoryEmails,
+          allowedHistoryEmails
+        );
       },
       signIn,
       signOut,
