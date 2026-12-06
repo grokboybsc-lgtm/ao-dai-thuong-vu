@@ -160,6 +160,7 @@
       }
 
       const res = await fetchFn(`${baseUrl}/rest/v1/${path}`, {
+        cache: 'no-store',
         ...fetchOptions,
         headers: {
           apikey: apiKey,

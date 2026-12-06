@@ -272,6 +272,7 @@
 
   async function apiRequest(url, options) {
     const res = await fetch(url, {
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
       ...options,
     });
@@ -622,25 +623,28 @@
     });
 
     filtered.sort((a, b) => {
+      let diff = 0;
       if (state.sort === 'newest') {
-        return String(b.invoice.createdAt).localeCompare(String(a.invoice.createdAt));
-      }
-      if (state.sort === 'pickup_asc') {
-        return String(a.invoice.pickupDate).localeCompare(String(b.invoice.pickupDate));
-      }
-      if (state.sort === 'remaining_desc') {
-        return (b.invoice.remainingAmount || 0) - (a.invoice.remainingAmount || 0);
-      }
-      if (state.filter === 'history') {
-        return String(b.invoice.returnedAt || b.invoice.updatedAt).localeCompare(
+        diff = String(b.invoice.createdAt).localeCompare(String(a.invoice.createdAt));
+      } else if (state.sort === 'pickup_asc') {
+        diff = String(a.invoice.pickupDate).localeCompare(String(b.invoice.pickupDate));
+      } else if (state.sort === 'remaining_desc') {
+        diff = (b.invoice.remainingAmount || 0) - (a.invoice.remainingAmount || 0);
+      } else if (state.filter === 'history') {
+        diff = String(b.invoice.returnedAt || b.invoice.updatedAt).localeCompare(
           String(a.invoice.returnedAt || a.invoice.updatedAt)
         );
+      } else {
+        // Default 'priority': Red -> Yellow -> Reserved nearest -> Picked up
+        if (a.alert.priority !== b.alert.priority) {
+          diff = a.alert.priority - b.alert.priority;
+        } else {
+          diff = String(a.invoice.pickupDate).localeCompare(String(b.invoice.pickupDate));
+        }
       }
-      // Default 'priority': Red -> Yellow -> Reserved nearest -> Picked up
-      if (a.alert.priority !== b.alert.priority) {
-        return a.alert.priority - b.alert.priority;
-      }
-      return String(a.invoice.pickupDate).localeCompare(String(b.invoice.pickupDate));
+
+      if (diff !== 0) return diff;
+      return String(a.invoice.code || '').localeCompare(String(b.invoice.code || ''));
     });
 
     return filtered;

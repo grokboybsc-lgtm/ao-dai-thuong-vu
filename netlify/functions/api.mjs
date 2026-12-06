@@ -4,7 +4,9 @@ import invoiceService from '../../lib/invoiceService.js';
 const STORE_NAME = 'ao-dai-thuong-vu';
 const BLOB_KEY = 'invoices';
 
-export function createNetlifyApiHandler(storeFactory = () => getStore(STORE_NAME)) {
+export function createNetlifyApiHandler(
+  storeFactory = () => getStore({ name: STORE_NAME, consistency: 'strong' })
+) {
   return async (req) => {
     const url = new URL(req.url);
     const pathname = decodeURIComponent(url.pathname);
