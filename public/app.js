@@ -433,8 +433,11 @@
     }
 
     if (state.storageMode === 'supabase') {
-      el.storageBadge.textContent =
-        'Đang đồng bộ đám mây Supabase (dùng chung giữa điện thoại & máy tính)';
+      const session = supabaseStore && supabaseStore.getSession();
+      const userEmail = session && session.user && session.user.email;
+      el.storageBadge.textContent = userEmail
+        ? `Đang đồng bộ Supabase • Tài khoản: ${userEmail}`
+        : 'Đang đồng bộ đám mây Supabase (dùng chung giữa điện thoại & máy tính)';
       return;
     }
 
@@ -587,7 +590,7 @@
       const isHistoryItem = invoice.orderType === 'rent' && Boolean(invoice.returned);
 
       if (state.filter === 'history') {
-        if (!isHistoryItem) return false;
+        if (!canViewHistory() || !isHistoryItem) return false;
       } else {
         if (isHistoryItem) return false;
         if (state.filter === 'alerts') {
@@ -671,7 +674,17 @@
       el.urgentBanner.classList.add('hidden');
     }
 
+    const allowHistory = canViewHistory();
+    if (!allowHistory && state.filter === 'history') {
+      state.filter = 'all';
+    }
+
     // Active tab highlight & history count
+    const historyTabBtn = document.querySelector('.tab-btn[data-filter="history"]');
+    if (historyTabBtn) {
+      historyTabBtn.classList.toggle('hidden', !allowHistory);
+    }
+
     document.querySelectorAll('.tab-btn').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.filter === state.filter);
     });
@@ -679,7 +692,7 @@
     const historyStats = logic.summarizeRentalHistory(state.invoices);
     el.historyCountBadge.textContent = historyStats.count;
 
-    if (state.filter === 'history') {
+    if (state.filter === 'history' && allowHistory) {
       el.historySummaryBar.classList.remove('hidden');
       const remainingHtml =
         historyStats.totalRemainingAmount > 0
@@ -839,7 +852,18 @@
     `;
   }
 
+  function canViewHistory() {
+    if (state.storageMode !== 'supabase') return true;
+    return Boolean(supabaseStore && supabaseStore.canCurrentUserViewHistory());
+  }
+
   function setFilter(nextFilter) {
+    if (nextFilter === 'history' && !canViewHistory()) {
+      state.filter = 'all';
+      showToast('Tài khoản nhân viên không có quyền xem mục Lịch sử.');
+      render();
+      return;
+    }
     state.filter = nextFilter;
     render();
   }
@@ -1479,6 +1503,7 @@
     if (!supabaseStore) return;
     await supabaseStore.signOut();
     state.invoices = [];
+    state.filter = 'all';
     updateStorageBadge();
     render();
     showAuthModal();

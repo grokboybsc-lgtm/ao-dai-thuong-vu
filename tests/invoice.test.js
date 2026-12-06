@@ -246,10 +246,13 @@ test('Netlify Function API syncs invoices via Netlify Blobs store across request
 });
 
 test('Supabase store normalizes username, signs in, refreshes expired token, and syncs invoices', async () => {
-  const { normalizeLoginEmail, createSupabaseStore } = require('../public/supabaseStore');
+  const { normalizeLoginEmail, canViewHistory, createSupabaseStore } = require('../public/supabaseStore');
 
   assert.equal(normalizeLoginEmail('aodaithuongvu', 'thuongvu.vn'), 'aodaithuongvu@thuongvu.vn');
   assert.equal(normalizeLoginEmail('shop@example.com', 'thuongvu.vn'), 'shop@example.com');
+  assert.equal(canViewHistory('nhanvien@gmail.com', ['nhanvien@gmail.com']), false);
+  assert.equal(canViewHistory('NhanVien@gmail.com', ['nhanvien@gmail.com']), false);
+  assert.equal(canViewHistory('aodaithuongvu@thuongvu.vn', ['nhanvien@gmail.com']), true);
 
   const rows = [];
   let tokenVersion = 1;

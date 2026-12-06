@@ -16,10 +16,20 @@
     return `${raw}@${defaultDomain || 'thuongvu.vn'}`;
   }
 
+  function canViewHistory(email, restrictedHistoryEmails) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    if (!normalizedEmail) return false;
+    const blocked = Array.isArray(restrictedHistoryEmails)
+      ? restrictedHistoryEmails.map((e) => String(e || '').trim().toLowerCase())
+      : ['nhanvien@gmail.com'];
+    return !blocked.includes(normalizedEmail);
+  }
+
   function createSupabaseStore(options) {
     const baseUrl = String(options.supabaseUrl || '').replace(/\/+$/, '');
     const apiKey = String(options.supabaseKey || '');
     const defaultDomain = options.defaultEmailDomain || 'thuongvu.vn';
+    const restrictedHistoryEmails = options.restrictedHistoryEmails || ['nhanvien@gmail.com'];
     const fetchFn = options.fetchFn || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     const storage =
       options.storage ||
@@ -248,6 +258,10 @@
     return {
       isAuthenticated: () => Boolean(getSession()),
       getSession,
+      canCurrentUserViewHistory: () => {
+        const session = getSession();
+        return canViewHistory(session && session.user && session.user.email, restrictedHistoryEmails);
+      },
       signIn,
       signOut,
       listInvoices,
@@ -260,6 +274,7 @@
 
   return {
     normalizeLoginEmail,
+    canViewHistory,
     createSupabaseStore,
   };
 });
